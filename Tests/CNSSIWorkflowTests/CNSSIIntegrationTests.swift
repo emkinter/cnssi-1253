@@ -87,4 +87,23 @@ struct CNSSIIntegrationTests {
         #expect(baseline.unmappableRules.contains("os_password_autofill_disable"))
         #expect(try Data(contentsOf: rule) == before)
     }
+
+    @Test func overlayMergeSkipsRulesTheCheckoutDoesNotHave() async throws {
+        let overlays = FileManager.default.temporaryDirectory.appendingPathComponent("cnssi-merge-test-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: overlays) }
+        let rules = overlays.appendingPathComponent("cnssi-1253_high/rules/auth")
+        try FileManager.default.createDirectory(at: rules, withIntermediateDirectories: true)
+        let overlay = "tags:\n- cnssi-1253_high\n"
+        try overlay.write(to: rules.appendingPathComponent("auth_smartcard_certificate_trust_enforce_high.yaml"), atomically: true, encoding: .utf8)
+        try overlay.write(to: rules.appendingPathComponent("not_a_real_rule.yaml"), atomically: true, encoding: .utf8)
+
+        let plan = try await CNSSIOverlayMerge().plan(repositoryURL: Self.repository, overlaysDirectory: overlays)
+        #expect(plan.missingRuleIDs == ["not_a_real_rule"])
+        #expect(plan.changes.allSatisfy { $0.ruleID == "auth_smartcard_certificate_trust_enforce_high" })
+
+        try FileManager.default.removeItem(at: rules.appendingPathComponent("auth_smartcard_certificate_trust_enforce_high.yaml"))
+        let onlyMissing = try await CNSSIOverlayMerge().plan(repositoryURL: Self.repository, overlaysDirectory: overlays)
+        #expect(onlyMissing.missingRuleIDs == ["not_a_real_rule"])
+        #expect(onlyMissing.changes.isEmpty)
+    }
 }

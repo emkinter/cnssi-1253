@@ -70,7 +70,14 @@ import CNSSIWorkflow
     }
 
     private static func applyOverlays(repository: URL, directory: URL, apply: Bool) async throws {
-        let plan = try await OverlayWorkflow().plan(repositoryURL: repository, overlaysDirectory: directory)
+        let plan = try await CNSSIOverlayMerge().plan(repositoryURL: repository, overlaysDirectory: directory)
+        for file in plan.missing {
+            print("Not found in \(repository.path), skipped: \(file.path)")
+        }
+        if !plan.missing.isEmpty {
+            let count = plan.missingRuleIDs.count
+            warn("\(count) \(count == 1 ? "rule is" : "rules are") not in the mSCP checkout and \(count == 1 ? "was" : "were") skipped: \(plan.missingRuleIDs.joined(separator: ", "))")
+        }
         print("Validated \(plan.changes.count) changed rules")
         plan.changes.forEach { print($0.ruleID) }
         if apply { try plan.apply(); print("Applied overlays") }
