@@ -21,15 +21,17 @@ struct InstallCommand: AsyncParsableCommand {
     }
 
     @MainActor static func perform(_ input: PlanningInput, customDirectory: URL?, apply: Bool) async throws {
+        if !apply { print(CNSSIActions.previewBanner(input.repository, flag: "--apply") + "\n") }
         let plan = try await CNSSIActions.makePlan(input)
         defer { plan.discard() }
-        CNSSIActions.report(plan)
+        CNSSIActions.report(plan, listControls: input.verbose)
+        if !input.verbose { print("\n(Add --verbose to list every unmatched control.)") }
         let directory = customDirectory ?? CNSSIInstallation.defaultCustomDirectory(repositoryURL: input.repository)
         let edits = try await CNSSIInstallation().plan(plan, customDirectory: directory)
-        print("\n\(edits.changes.count) files in \(directory.path):")
+        print("\n\(edits.changes.count) files in \(directory.path)\(apply ? ":" : " would change:")")
         CNSSIActions.report(edits, relativeTo: directory)
         guard apply else {
-            print("Preview only. Add --apply to write them.")
+            print("\n" + CNSSIActions.previewBanner(input.repository, flag: "--apply"))
             return
         }
         try edits.apply()

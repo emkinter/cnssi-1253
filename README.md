@@ -22,7 +22,7 @@ Sections, from most to least common:
 * [Building and testing](#building-and-testing)
 * [Project layout](#project-layout)
 
-Every command shows a preview first. Files change only with `--write`, `--apply` or `--output`.
+Every command shows a preview first. Files change only with `--write`, `--apply` or `--output`; `install` and `contribute` previews start and end with a `PREVIEW: nothing in … is changed` line.
 
 ------------------------------------------------------------------------------------------
 
@@ -219,7 +219,7 @@ cd ~/Projects/macos_security_cnssi
 swift run cnssi contribute baseline --version 27.0 --report /tmp/baselines.md
 ```
 
-Expected: a report listing each rule whose tags change and each baseline that is regenerated, ending with `Wrote /tmp/baselines.md` and `Preview only. Add --apply to edit <n> files in …/macos_security.` Nothing in mSCP has changed yet. If the line `Preview only…` is missing, usnistgov's `main` already matches the mapping and there is nothing to contribute.
+Expected: the output starts and ends with `PREVIEW: nothing in …/macos_security is changed.` In between, a summary per baseline is followed by the section between `===== Proposed changes, not yet made =====` and `===== End of proposed changes =====`, listing each rule whose tags change and each baseline that is regenerated. That section is also what `/tmp/baselines.md` contains. The last line is `With --apply, <n> files would be edited.` Nothing in mSCP has changed yet; `git status` there is still clean. If it says `Nothing to change` instead, usnistgov's `main` already matches the mapping and there is nothing to contribute. Add `--verbose` to list every unmatched control.
 
 ### Step 4. Apply the tag fixes
 
@@ -302,6 +302,19 @@ The codes are `CH`, `CM`, `CL` (confidentiality), `IH`, `IM`, `IL` (integrity) a
 
 Open an issue proposing the `cnss.cnssi-1253` key, and wait for the maintainers to agree to its name before writing the setup commit in step 3. Renaming it later means redoing steps 3–5.
 
+[contributions/cnssi-1253-references-issue.md](contributions/cnssi-1253-references-issue.md) is a ready draft: it proposes the key, explains how the codes are derived, gives the scope and outlines the pull request. Before posting it:
+
+* rerun the [step 4](#step-4-preview-and-write-the-pull-request-description-1) preview against usnistgov's latest `main` and update the counts and the revision in **Scope** if they changed;
+* replace `#<baseline issue number>` with the number of the baseline updates issue, or remove that sentence if you haven't opened it.
+
+```sh
+cd ~/Projects/macos_security_cnssi
+gh issue create --repo usnistgov/macos_security --title "Add CNSSI-1253 references to rules" \
+    --body-file contributions/cnssi-1253-references-issue.md
+```
+
+`gh` prints the issue's URL; note its number for step 7.
+
 ### Step 2. Create the branch
 
 Create the branch from usnistgov's latest `main`. If you just finished the baseline tag fixes, `git status` must be clean first.
@@ -346,7 +359,7 @@ cd ~/Projects/macos_security_cnssi
 swift run cnssi contribute references --version 27.0 --report /tmp/references.md
 ```
 
-Expected: the codes each rule will get, ending with `Wrote /tmp/references.md` and `Preview only. Add --apply to edit <n> files in …/macos_security.`
+Expected: the output starts and ends with `PREVIEW: nothing in …/macos_security is changed.` The section between `===== Proposed changes, not yet made =====` and `===== End of proposed changes =====` lists the codes each rule would get, and is also what `/tmp/references.md` contains. The last line is `With --apply, <n> files would be edited.` Nothing in mSCP has changed yet.
 
 ### Step 5. Add the references as one commit per code
 
@@ -470,7 +483,7 @@ The original Python and Swift scripts remain in `scripts/` for historical reprod
 ## Project layout
 
 * [builds](/builds/): baseline bundles per OS release. Folders from before 27.0 use the legacy layout (`baseline/`, no manifest) and older names, such as `tahoe_cnssi-1253`.
-* [contributions](/contributions/): drafts for upstream discussion, such as the issue describing the cnssi-1253 baseline updates.
+* [contributions](/contributions/): issue drafts for upstream discussion, one for the [baseline tag fixes](contributions/cnssi-1253-baseline-updates-issue.md) and one for the [CNSSI-1253 references](contributions/cnssi-1253-references-issue.md).
 * [curation](/curation/): reviewed curation decisions per release.
 * [data](/data/): the CNSSI-1253 PDFs, spreadsheets and control tables.
 * [scripts](/scripts/): the pull request helper and historical scripts.

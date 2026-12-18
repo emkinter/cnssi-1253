@@ -12,7 +12,8 @@ import CNSSIWorkflow
             targets: input.targets, profiles: input.profiles, curation: curation))
     }
 
-    static func report(_ plan: CNSSIPlan, writer: CNSSIBundleWriter? = nil, parent: URL? = nil) {
+    /// - Parameter listControls: Print every unmatched control; otherwise only the counts.
+    static func report(_ plan: CNSSIPlan, writer: CNSSIBundleWriter? = nil, parent: URL? = nil, listControls: Bool = true) {
         for baseline in plan.baselines {
             let generation = baseline.generation
             let unmatched = baseline.unmatchedControls
@@ -20,7 +21,7 @@ import CNSSIWorkflow
             let gaps = unmatched.filter { $0.value == .noRule }.keys.sorted(by: CNSSIMappingTable.controlOrder)
             print("\n\(baseline.baselineID): \(generation.baseline.rules.count) rules in \(generation.baseline.sections.count) sections")
             print("  Mapped controls: \(generation.coverage.controls.count); unmatched: \(unmatched.count) (\(policy.count) policy and procedures, \(gaps.count) without a rule)")
-            if !gaps.isEmpty { print("  Without a rule: \(gaps.joined(separator: ", "))") }
+            if listControls, !gaps.isEmpty { print("  Without a rule: \(gaps.joined(separator: ", "))") }
             if !generation.manifest.exclusions.isEmpty {
                 print("  Curated out: \(generation.manifest.exclusions.keys.sorted().joined(separator: ", "))")
             }
@@ -35,6 +36,11 @@ import CNSSIWorkflow
         if !plan.conflicts.isEmpty {
             print("\nAdd decisions for the conflicting variants to the curation file before writing.")
         }
+    }
+
+    /// Printed before and after a preview, so it can't be mistaken for edits that happened.
+    static func previewBanner(_ repository: URL, flag: String) -> String {
+        "PREVIEW: nothing in \(repository.path) is changed. Add \(flag) to make these edits."
     }
 
     static func report(_ edits: SourceEditPlan, relativeTo base: URL) {

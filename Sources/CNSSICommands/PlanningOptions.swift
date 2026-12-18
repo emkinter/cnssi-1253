@@ -32,6 +32,9 @@ struct PlanningOptions: ParsableArguments {
     @Flag(name: .customLong("no-curation"), help: "Ignore the default curation file.")
     var noCuration = false
 
+    @Flag(name: .customLong("verbose"), help: "List every unmatched control, not only the counts. `plan` always lists them.")
+    var verbose = false
+
     func resolve(defaultPlatforms: [ContentPlatform] = [.macOS]) throws -> PlanningInput {
         let project = Self.url(project)
         let repository = repository.map(Self.url) ?? project.deletingLastPathComponent().appendingPathComponent("macos_security")
@@ -62,7 +65,7 @@ struct PlanningOptions: ParsableArguments {
         return PlanningInput(project: project, repository: repository,
             data: data.map(Self.url) ?? project.appendingPathComponent("data/cnssi-1253_2022.12.22_csv"),
             targets: Array(Set(platforms)).sorted { $0.rawValue < $1.rawValue }.map { RuleTarget(platform: $0, version: version) },
-            profiles: unique, curation: curationURL)
+            profiles: unique, curation: curationURL, verbose: verbose)
     }
 
     static func url(_ path: String) -> URL {
@@ -80,4 +83,6 @@ struct PlanningInput: Sendable {
     var targets: [RuleTarget]
     var profiles: [ImpactProfile]
     var curation: URL?
+    /// List every unmatched control in the plan summary.
+    var verbose = false
 }

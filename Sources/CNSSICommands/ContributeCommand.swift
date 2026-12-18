@@ -63,9 +63,11 @@ struct ContributeCommand: AsyncParsableCommand {
     enum Kind: Sendable { case references(Set<CNSSICode>?), baseline }
 
     @MainActor static func perform(_ input: PlanningInput, kind: Kind, report: URL?, apply: Bool) async throws {
+        if !apply { print(CNSSIActions.previewBanner(input.repository, flag: "--apply") + "\n") }
         let plan = try await CNSSIActions.makePlan(input)
         defer { plan.discard() }
-        CNSSIActions.report(plan)
+        CNSSIActions.report(plan, listControls: input.verbose)
+        if !input.verbose { print("\n(Add --verbose to list every unmatched control.)") }
         let contribution: CNSSIContributionPlan
         let title: String
         switch kind {
@@ -77,14 +79,21 @@ struct ContributeCommand: AsyncParsableCommand {
             title = "CNSSI-1253 baselines"
         }
         let markdown = CNSSIContributionReport(title: title, plan: plan, contribution: contribution).markdown
-        print("\n" + markdown)
+        let heading = apply ? "Changes being made" : "Proposed changes, not yet made"
+        print("\n===== \(heading) (also the pull request description) =====\n")
+        print(markdown)
+        print("\n===== End of \(apply ? "changes" : "proposed changes") =====")
         if let report {
             try Data(markdown.utf8).write(to: report, options: .atomic)
             print("Wrote \(report.path)")
         }
-        guard !contribution.isEmpty else { return }
+        guard !contribution.isEmpty else {
+            print("Nothing to change: \(input.repository.path) already matches the mapping.")
+            return
+        }
         guard apply else {
-            print("Preview only. Add --apply to edit \(contribution.entries.count) files in \(input.repository.path).")
+            print("\n" + CNSSIActions.previewBanner(input.repository, flag: "--apply"))
+            print("With --apply, \(contribution.entries.count) files would be edited.")
             return
         }
         try contribution.apply()

@@ -1,7 +1,7 @@
 {
   "baselineID" : "cnssi-1253_low_macos_27.0",
   "exclusions" : {
-    "auth_smartcard_certificate_trust_enforce_high" : "Select auth_smartcard_certificate_trust_enforce_moderate. The upstream 800-53r5_low_macos_27.0 baseline includes neither variant, but CNSSI-1253 low selects IA-5(2) and SC-17; the moderate variant is the less restrictive setting. Retaining both would specify conflicting trust settings."
+    "auth_smartcard_certificate_trust_enforce_high" : "Select auth_smartcard_certificate_trust_enforce_moderate. The upstream 800-53r5_low_macos_27.0 baseline includes neither variant, but CNSSI-1253 low selects SC-17 (CL, IL; IA-5(2) is selected only at moderate and high); the moderate variant is the less restrictive setting. Retaining both would specify conflicting trust settings."
   },
   "framework" : "cnssi-1253",
   "mappingInputs" : [
