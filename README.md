@@ -92,92 +92,144 @@ The diff lists added and removed rules, newly matched and unmatched controls, ch
 
 Two separate pull requests carry CNSSI-1253 upstream:
 
-* **[Rule tag fixes](#pull-request-1-rule-tag-fixes):** corrects the `cnssi-1253_<level>` tags and regenerates the `cnssi-1253_low`, `cnssi-1253_moderate` and `cnssi-1253_high` baselines. It needs no change to mSCP's code.
-* **[Reference updates](#pull-request-2-reference-updates):** adds a new `references.cnss.cnssi-1253` key with each rule's CNSSI-1253 codes. It needs a setup commit in mSCP's Python first.
+| | Pull request 1: rule tag fixes | Pull request 2: reference updates |
+|---|---|---|
+| **What it changes** | The `cnssi-1253_<level>` tags in rule files, and the `cnssi-1253_low`, `_moderate` and `_high` baseline files | Adds `references.cnss.cnssi-1253` with each rule's CNSSI-1253 codes to rule files |
+| **Changes mSCP's code?** | No | Yes, one setup commit you write by hand |
+| **Branch** | `cnssi-1253-baseline-fixes` | `cnssi-1253-references` |
+| **Command** | `cnssi contribute baseline` | `cnssi contribute references` and `scripts/contribute-references.sh` |
 
-`cnssi contribute` prepares both in your mSCP checkout. It:
+They're independent: each gets its own branch from usnistgov's `main` and can be reviewed and merged in either order. Do them one at a time, finishing one branch before starting the other.
+
+`cnssi contribute`:
 
 * plans macOS, iOS and visionOS at all three levels by default, because rule files are shared by every platform (`--platform` and `--level` narrow it);
 * changes only the CNSSI fields and keeps mSCP's formatting;
 * checks every edited file against the checkout's own schemas;
-* refuses to write files that changed after planning.
+* refuses to write files that changed after planning;
+* never commits, pushes or opens a pull request. You do that with `git` and the [GitHub CLI](https://cli.github.com) (`gh`), as shown below.
 
-`cnssi` never commits, pushes or opens a pull request. The steps below do that with `git` and the [GitHub CLI](https://cli.github.com) (`gh`).
+### Before you start
 
-### One-time setup
+**Where to run each command.** The commands below assume all three repositories are in `~/Projects`:
 
-1. Sign in to GitHub: `gh auth login`.
-2. Fork [usnistgov/macos_security](https://github.com/usnistgov/macos_security) to your account and give your `../macos_security` checkout a remote for each. The commands below call usnistgov's remote `upstream` and your fork `origin`:
+```
+~/Projects/
+  ComplianceKit/
+  macos_security/          ← git, gh and mSCP commands run here
+  macos_security_cnssi/    ← swift run cnssi and scripts/ run here
+```
 
-   ```sh
-   cd ../macos_security
-   gh repo fork --remote --remote-name origin   # or: git remote add origin https://github.com/<you>/macos_security.git
-   git remote -v                                # upstream → usnistgov, origin → your fork
-   ```
+If yours are elsewhere, replace `~/Projects`. Every code block starts with the `cd` it needs. Run `cnssi` from the `macos_security_cnssi` folder itself, not a subfolder such as `scripts/`: it finds `data/`, `curation/` and `../macos_security` relative to the folder you run it from.
 
-   If your checkout uses other names, substitute them.
+**Checklist.** Each item must be true before you create a pull request branch:
 
-3. Set up mSCP's Python environment as its README describes, if you want to check rendering before you push (`pip install -r requirements-dev.txt` adds pytest).
+- [ ] You're signed in to GitHub: `gh auth status` shows your account. If not, run `gh auth login`.
+- [ ] The release is curated: `curation/cnssi-1253_<version>.json` exists, and `swift run cnssi plan --version <version> --platform macOS --platform iOS --platform visionOS` reports no **curation required**. `contribute` refuses to run otherwise. See [Creating CNSSI-1253 baselines](#creating-cnssi-1253-baselines-for-a-new-os-release).
+- [ ] The mSCP checkout has no uncommitted changes: `git status` in `~/Projects/macos_security` says `nothing to commit, working tree clean`.
 
-Each pull request gets its own branch, made from usnistgov's latest `main`, so they can be reviewed and merged independently. Before starting one, make sure the checkout has no uncommitted changes (`git status`).
+The examples use version `27.0`; replace it with the release you're contributing.
+
+### One-time setup: fork and remotes
+
+You need a fork of usnistgov/macos_security on your GitHub account to push branches to. The commands below expect two remotes in `~/Projects/macos_security`:
+
+* `upstream`: `https://github.com/usnistgov/macos_security.git`, where pull requests go;
+* `origin`: your fork, `https://github.com/<you>/macos_security.git`, where you push branches.
+
+Check what you have:
+
+```sh
+cd ~/Projects/macos_security
+git remote -v
+```
+
+* **`origin` points to usnistgov** (a plain clone): run `gh repo fork --remote`. It creates your fork, renames usnistgov's remote to `upstream` and adds your fork as `origin`.
+* **You already have both, under other names** (for example `NIST` and `<you>`): either rename them with `git remote rename NIST upstream` and `git remote rename <you> origin`, or substitute your names for `upstream` and `origin` in every command below.
+* **No checkout yet:** from `~/Projects`, run `gh repo fork usnistgov/macos_security --clone`. It sets up both remotes.
+
+Run `git remote -v` again and confirm `upstream` → usnistgov and `origin` → your fork.
+
+To check rendering before you push (pull request 2), also install mSCP's Python environment once, as described in mSCP's `install.md`:
+
+```sh
+cd ~/Projects/macos_security
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install --upgrade -r requirements-dev.txt
+```
 
 ### Pull request 1: rule tag fixes
 
-1. **Open an issue first (recommended).** mSCP asks for contributions to be discussed in an issue. [contributions/cnssi-1253-baseline-updates-issue.md](contributions/cnssi-1253-baseline-updates-issue.md) documents every change and its source:
+**Step 1. Open an issue (recommended).** mSCP asks for contributions to be discussed in an issue first. [contributions/cnssi-1253-baseline-updates-issue.md](contributions/cnssi-1253-baseline-updates-issue.md) documents every change and its source. Check that its counts still match the preview in step 3, then:
 
-   ```sh
-   gh issue create --repo usnistgov/macos_security --title "cnssi-1253 baseline updates" \
-       --body-file ../macos_security_cnssi/contributions/cnssi-1253-baseline-updates-issue.md
-   ```
+```sh
+cd ~/Projects/macos_security_cnssi
+gh issue create --repo usnistgov/macos_security --title "cnssi-1253 baseline updates" \
+    --body-file contributions/cnssi-1253-baseline-updates-issue.md
+```
 
-   The maintainers may ask you to target a development branch instead of `main`; if so, use it in place of `upstream/main` below and in `--base`.
+`gh` prints the issue's URL; note its number. If the maintainers ask you to target a development branch instead of `main`, use that branch wherever `main` appears in steps 2 and 6.
 
-2. **Create the branch** in `../macos_security`:
+**Step 2. Create the branch** from usnistgov's latest `main`:
 
-   ```sh
-   git fetch upstream
-   git switch -c cnssi-1253-baseline-fixes upstream/main
-   ```
+```sh
+cd ~/Projects/macos_security
+git fetch upstream
+git switch -c cnssi-1253-baseline-fixes upstream/main
+```
 
-3. **Preview and write the pull request description**, from this repository. Read the preview: it lists every rule whose tags change and every baseline that is regenerated.
+Expected: `Switched to a new branch 'cnssi-1253-baseline-fixes'`. `cnssi` reads whatever branch is checked out, so stay on this branch until step 6.
 
-   ```sh
-   cd ../macos_security_cnssi
-   swift run cnssi contribute baseline --version 27.0 --report /tmp/baselines.md
-   ```
+**Step 3. Preview, and write the pull request description:**
 
-4. **Apply the changes:**
+```sh
+cd ~/Projects/macos_security_cnssi
+swift run cnssi contribute baseline --version 27.0 --report /tmp/baselines.md
+```
 
-   ```sh
-   swift run cnssi contribute baseline --version 27.0 --apply
-   ```
+Expected: a report listing each rule whose tags change and each baseline that is regenerated, ending with `Wrote /tmp/baselines.md` and `Preview only. Add --apply to edit <n> files in …/macos_security.` Nothing in mSCP has changed yet. If the line `Preview only…` is missing, usnistgov's `main` already matches the mapping and there is nothing to contribute.
 
-   This changes two kinds of files:
+**Step 4. Apply the changes:**
 
-   * **Rule tags:** the `cnssi-1253_<level>` tags are set to match the curated mapping.
-   * **Baseline files:** `baselines/<platform>/cnssi-1253_<level>_<platform>_<version>.yaml` is regenerated from the tags with ComplianceKit's tag-based selection, the same way mSCP builds baselines. Only the `profile:` block is replaced; the title, description and authors are kept as they are.
+```sh
+cd ~/Projects/macos_security_cnssi
+swift run cnssi contribute baseline --version 27.0 --apply
+```
 
-   The tool deliberately leaves two kinds of rules unchanged, and the report lists them:
+Expected: `Edited <n> files.`, with the same `<n>` as the preview. This changes two kinds of files:
 
-   * rules in the Inherent, Permanent, Not Applicable and Supplemental sections, which keep their existing tags;
-   * rules without NIST 800-53r5 references, which no mapping can evaluate.
+* **Rule tags:** the `cnssi-1253_<level>` tags are set to match the curated mapping.
+* **Baseline files:** `baselines/<platform>/cnssi-1253_<level>_<platform>_<version>.yaml` is regenerated from the tags with ComplianceKit's tag-based selection, the same way mSCP builds baselines. Only the `profile:` block is replaced; the title, description and authors are kept as they are.
 
-5. **Review and commit** in `../macos_security`:
+It deliberately leaves two kinds of rules unchanged, and the report lists them:
 
-   ```sh
-   cd ../macos_security
-   git diff --stat && git diff               # only cnssi-1253 tags and the cnssi-1253 baselines should change
-   git add -A src/mscp/data
-   git commit -m "fix(cnssi): correct cnssi-1253 rule tags and regenerate cnssi-1253 baselines"
-   ```
+* rules in the Inherent, Permanent, Not Applicable and Supplemental sections, which keep their existing tags;
+* rules without NIST 800-53r5 references, which no mapping can evaluate.
 
-6. **Push and open the pull request.** Add `Closes #<issue>` to the top of `/tmp/baselines.md` if you opened an issue.
+**Step 5. Review and commit:**
 
-   ```sh
-   git push -u origin cnssi-1253-baseline-fixes
-   gh pr create --repo usnistgov/macos_security --base main \
-       --title "Correct cnssi-1253 rule tags and baselines" --body-file /tmp/baselines.md
-   ```
+```sh
+cd ~/Projects/macos_security
+git status --short                                            # every path is under src/mscp/data/rules/ or src/mscp/data/baselines/
+git diff --name-only -- src/mscp/data/baselines              # only cnssi-1253_* baseline files
+git diff -- src/mscp/data/rules | grep '^[-+] ' | sort | uniq -c   # only "- cnssi-1253_<level>" tag lines
+git add src/mscp/data/rules src/mscp/data/baselines
+git commit -m "fix(cnssi): correct cnssi-1253 rule tags and regenerate cnssi-1253 baselines"
+```
+
+If anything other than CNSSI tags and CNSSI baselines changed, stop: discard the changes with `git restore .` and check that step 2 left you on a clean branch.
+
+**Step 6. Push and open the pull request.** If you opened an issue, first add `Closes #<issue number>` as the first line of `/tmp/baselines.md`. Replace `<you>` with your GitHub username:
+
+```sh
+cd ~/Projects/macos_security
+git push -u origin cnssi-1253-baseline-fixes
+gh pr create --repo usnistgov/macos_security --base main --head <you>:cnssi-1253-baseline-fixes \
+    --title "Correct cnssi-1253 rule tags and baselines" --body-file /tmp/baselines.md
+```
+
+`gh` prints the pull request's URL. Open it and check that the **Files changed** tab shows only the files from step 5.
 
 ### Pull request 2: reference updates
 
@@ -193,69 +245,90 @@ references:
 
 The codes are `CH`, `CM`, `CL` (confidentiality), `IH`, `IM`, `IL` (integrity) and `AH`, `AM`, `AL` (availability).
 
-1. **Open an issue first (recommended)** to agree the `cnss.cnssi-1253` key with the maintainers before writing the setup commit.
+**Step 1. Open an issue (recommended)** proposing the `cnss.cnssi-1253` key, and wait for the maintainers to agree to its name before writing the setup commit in step 3. Renaming it later means redoing steps 3–5.
 
-2. **Create the branch** in `../macos_security`:
+**Step 2. Create the branch** from usnistgov's latest `main`. If you just finished pull request 1, `git status` must be clean first.
 
-   ```sh
-   git fetch upstream
-   git switch -c cnssi-1253-references upstream/main
-   ```
+```sh
+cd ~/Projects/macos_security
+git fetch upstream
+git switch -c cnssi-1253-references upstream/main
+```
 
-3. **Write the setup commit.** mSCP's schema already accepts unknown reference keys, so the rule files validate without it, but mSCP's Python would file `cnss` under custom references and never show it in guidance. The `hhs.hicp` reference is the closest model; add a `cnss.cnssi-1253` counterpart next to it in each file:
+**Step 3. Write and commit the setup commit.** mSCP's schema already accepts unknown reference keys, so the rule files validate without it. But mSCP's Python would file `cnss` under custom references and never show it in guidance, documents or spreadsheets. The `hhs.hicp` reference is the closest model; add a `cnss.cnssi-1253` counterpart next to it in each file:
 
-   | File (under `src/mscp/`) | Change |
-   |---|---|
-   | `classes/references.py` | A `CnssReferences` model with a sorted `cnssi_1253: list[str] \| None` field, and `cnss: CnssReferences \| None = None` on `References`. |
-   | `classes/macsecurityrule.py` | A `cnss` branch in the reference-key loop, mapping the YAML key `cnssi-1253` to `cnssi_1253` as `nist_map` does for `800-53r5`. Check that `to_yaml` writes it back as `cnssi-1253`. |
-   | `data/schema/mscp_rule.json` | A `cnss` object with a `cnssi-1253` array of the nine codes, so the key is documented and checked. |
-   | `data/templates/documents/markdown/rule.md.jinja` | A **CNSSI-1253** row in both reference tables, shown when `"CNSSI-1253" in baseline.title \| upper or show_all_tags`. |
-   | `data/templates/documents/html/rule.html.jinja`, `data/templates/documents/typst/rule.typ.jinja` | The same row. |
-   | `generate/spreadsheet.py` | A `cnss_cnssi_1253` column: in the column list, the exported row, `simple_ref_map` and the import from a row. |
-   | `generate/guidance_support/excel.py` | `"cnss"` in the column order. |
+| File (under `src/mscp/`) | Change |
+|---|---|
+| `classes/references.py` | A `CnssReferences` model with a sorted `cnssi_1253: list[str] \| None` field, and `cnss: CnssReferences \| None = None` on `References`. |
+| `classes/macsecurityrule.py` | A `cnss` branch in the reference-key loop, mapping the YAML key `cnssi-1253` to `cnssi_1253` as `nist_map` does for `800-53r5`. Check that `to_yaml` writes it back as `cnssi-1253`. |
+| `data/schema/mscp_rule.json` | A `cnss` object with a `cnssi-1253` array of the nine codes, so the key is documented and checked. |
+| `data/templates/documents/markdown/rule.md.jinja` | A **CNSSI-1253** row in both reference tables, shown when `"CNSSI-1253" in baseline.title \| upper or show_all_tags`. |
+| `data/templates/documents/html/rule.html.jinja`, `data/templates/documents/typst/rule.typ.jinja` | The same row. |
+| `generate/spreadsheet.py` | A `cnss_cnssi_1253` column: in the column list, the exported row, `simple_ref_map` and the import from a row. |
+| `generate/guidance_support/excel.py` | `"cnss"` in the column order. |
 
-   Check it, then commit:
+Then run mSCP's tests and commit only the setup:
 
-   ```sh
-   python3 -m pytest
-   git add -A src/mscp
-   git commit -m "feat(references): add the CNSS CNSSI-1253 reference key"
-   ```
+```sh
+cd ~/Projects/macos_security
+source .venv/bin/activate
+python3 -m pytest                       # all tests pass
+git status --short                      # only the files in the table above
+git add src/mscp/classes src/mscp/data/schema src/mscp/data/templates src/mscp/generate
+git commit -m "feat(references): add the CNSS CNSSI-1253 reference key"
+```
 
-4. **Preview and write the pull request description**, from this repository:
+**Step 4. Preview, and write the pull request description:**
 
-   ```sh
-   cd ../macos_security_cnssi
-   swift run cnssi contribute references --version 27.0 --report /tmp/references.md
-   ```
+```sh
+cd ~/Projects/macos_security_cnssi
+swift run cnssi contribute references --version 27.0 --report /tmp/references.md
+```
 
-5. **Add the references as one commit per code**, which keeps the diff reviewable:
+Expected: the codes each rule will get, ending with `Wrote /tmp/references.md` and `Preview only. Add --apply to edit <n> files in …/macos_security.`
 
-   ```sh
-   scripts/contribute-references.sh ../macos_security 27.0
-   ```
+**Step 5. Add the references as one commit per code.** One commit per code keeps the diff reviewable:
 
-   Both arguments are optional and default to `../macos_security` and `27.0`. Set `CNSSI` to a built `cnssi` binary to skip `swift run`. The script refuses to run if the mSCP checkout has uncommitted changes, and it never pushes. Without the script, `--code CH --apply` updates one code at a time, and `--apply` alone updates all nine.
+```sh
+cd ~/Projects/macos_security_cnssi
+scripts/contribute-references.sh ../macos_security 27.0
+```
 
-6. **Check the rendering** in `../macos_security`: generate guidance for a CNSSI baseline and confirm each rule shows its **CNSSI-1253** row.
+Expected: `Committed CH`, `Committed CM` and so on for each of the nine codes (or `No changes for <code>`). Both arguments are optional and default to `../macos_security` and `27.0`. Set `CNSSI` to a built `cnssi` binary to skip `swift run`. The script refuses to run if the mSCP checkout has uncommitted changes, and it never pushes. Without the script, `--code CH --apply` updates one code at a time, and `--apply` alone updates all nine; then commit yourself.
 
-   ```sh
-   cd ../macos_security
-   python3 mscp.py guidance baselines/macos/cnssi-1253_high_macos_27.0.yaml
-   git status                                 # should be clean: generated guidance goes to the ignored build/ folder
-   ```
+Check the branch's commits: the setup commit followed by up to nine `Added CNSSI-1253 <code> references` commits.
 
-7. **Push and open the pull request:**
+```sh
+cd ~/Projects/macos_security
+git log --oneline upstream/main..HEAD
+git status --short                      # empty
+```
 
-   ```sh
-   git push -u origin cnssi-1253-references
-   gh pr create --repo usnistgov/macos_security --base main \
-       --title "Add CNSSI-1253 references to rules" --body-file /tmp/references.md
-   ```
+**Step 6. Check the rendering.** Generate guidance for a CNSSI baseline and open it: each rule's references table should show a **CNSSI-1253** row with its codes.
 
-### After review
+```sh
+cd ~/Projects/macos_security
+source .venv/bin/activate
+python3 mscp.py guidance baselines/macos/cnssi-1253_high_macos_27.0.yaml
+git status --short                      # still empty: generated guidance goes to the ignored build/ folder
+```
 
-If the maintainers ask for changes, make them on the same branch, commit and `git push`; the pull request updates itself. If a curation decision or the control table changes, rerun the `contribute … --apply` step on the branch with no uncommitted changes, then commit and push the result: it only writes the differences.
+**Step 7. Push and open the pull request.** If you opened an issue, first add `Closes #<issue number>` as the first line of `/tmp/references.md`. Replace `<you>` with your GitHub username:
+
+```sh
+cd ~/Projects/macos_security
+git push -u origin cnssi-1253-references
+gh pr create --repo usnistgov/macos_security --base main --head <you>:cnssi-1253-references \
+    --title "Add CNSSI-1253 references to rules" --body-file /tmp/references.md
+```
+
+`gh` prints the pull request's URL. Check its **Files changed** tab.
+
+### After you open a pull request
+
+* **The maintainers ask for changes:** switch to the pull request's branch (`git switch <branch>` in `~/Projects/macos_security`), make the changes, commit, and `git push`. The pull request updates itself.
+* **A curation decision or the control table changes:** switch to the branch, make sure `git status` is clean, rerun the step that applies changes (step 4 of pull request 1, or step 5 of pull request 2), review, commit and push. Only the differences are written.
+* **usnistgov's `main` moves on and GitHub reports a conflict:** on the branch, run `git fetch upstream` and `git rebase upstream/main`, then rerun the apply step if rule files conflicted, and `git push --force-with-lease`.
 
 ------------------------------------------------------------------------------------------
 
