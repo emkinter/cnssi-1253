@@ -1,8 +1,8 @@
 # macOS Security Compliance Project (mSCP) CNSSI-1253 Baselines
 
-This project creates CNSSI-1253 baselines for the [macOS Security Compliance Project (mSCP)](https://github.com/usnistgov/macos_security) and prepares them for contribution upstream. The `cnssi` tool is built on the sibling [ComplianceKit](../ComplianceKit) package and needs no Python.
+This project creates CNSSI-1253 baselines for the [macOS Security Compliance Project (mSCP)](https://github.com/usnistgov/macos_security) and prepares them for contribution upstream. The `cnssi` tool is built on the [ComplianceKit](https://github.com/emkinter/ComplianceKit) package and needs no Python.
 
-Clone [macos_security](https://github.com/usnistgov/macos_security), this repository and ComplianceKit into the same parent folder:
+Clone [macos_security](https://github.com/usnistgov/macos_security), this repository and ComplianceKit (its `next` branch) into the same parent folder. ComplianceKit is a local package dependency, so the folder names must match:
 
 ```
 Projects/
@@ -92,7 +92,7 @@ The diff lists added and removed rules, newly matched and unmatched controls, ch
 
 Two pull requests carry CNSSI-1253 upstream. Both are prepared in your mSCP checkout by `cnssi contribute`. Each one:
 
-* plans macOS, iOS and visionOS at all three levels, because rule files are shared by every platform;
+* plans macOS, iOS and visionOS at all three levels by default, because rule files are shared by every platform (`--platform` and `--level` narrow it);
 * changes only the CNSSI fields and keeps mSCP's formatting;
 * checks every edited file against the checkout's own schemas;
 * refuses to write files that changed after planning.
@@ -115,9 +115,9 @@ The codes are `CH`, `CM`, `CL` (confidentiality), `IH`, `IM`, `IL` (integrity) a
 
 The pull request also needs a groundwork commit in mSCP so the new key is documented and rendered:
 
-* a `cnss.cnssi-1253` entry in `schema/mscp_rule.json`;
-* a CNSS model in `classes/references.py`;
-* a CNSSI-1253 row in the Markdown, HTML and Typst rule templates and in the spreadsheet columns.
+* a `cnss.cnssi-1253` entry in `src/mscp/data/schema/mscp_rule.json`;
+* a CNSS model in `src/mscp/classes/references.py`;
+* a CNSSI-1253 row in the Markdown, HTML and Typst rule templates (`src/mscp/data/templates/documents/`) and in the spreadsheet columns (`src/mscp/generate/spreadsheet.py`).
 
 Opening an issue first to agree the key with the maintainers is recommended.
 
@@ -132,6 +132,8 @@ To make one commit per code on a branch you created in `macos_security`, after t
 ```sh
 scripts/contribute-references.sh ../macos_security 27.0
 ```
+
+Both arguments are optional and default to `../macos_security` and `27.0`. Set `CNSSI` to a built `cnssi` binary to skip `swift run`. The script refuses to run if the mSCP checkout has uncommitted changes, and it never pushes.
 
 Without the script, `--code CH --apply` updates one code at a time, and `--apply` alone updates all nine.
 
@@ -174,8 +176,11 @@ Available artifacts: `markdown`, `markdownTree`, `html`, `pdf`, `profiles`, `ddm
 Convert a legacy bundle's baseline to the current format, for releases the mSCP checkout still supports:
 
 ```sh
-swift run cnssi migrate builds/tahoe_cnssi-1253/cnssi-1253_high/baseline/cnssi-1253_high.yaml --version 26.0 --id cnssi-1253_high_macos_26.0
+swift run cnssi migrate builds/tahoe_cnssi-1253/cnssi-1253_high/baseline/cnssi-1253_high.yaml --version 26.0 --id cnssi-1253_high_macos_26.0                         # preview
+swift run cnssi migrate builds/tahoe_cnssi-1253/cnssi-1253_high/baseline/cnssi-1253_high.yaml --version 26.0 --id cnssi-1253_high_macos_26.0 --output /tmp/tahoe-high  # writes a new folder
 ```
+
+Rules the checkout no longer has are reported, not dropped silently.
 
 ------------------------------------------------------------------------------------------
 
@@ -195,6 +200,8 @@ The nine per-objective CSVs beside it use the [generate_mapping](https://github.
 swift run cnssi data split --write          # after editing cnssi-1253_controls.csv
 swift run cnssi data consolidate --write    # create cnssi-1253_controls.csv from the nine CSVs
 ```
+
+`data consolidate` only creates the canonical file; it refuses to overwrite an existing `cnssi-1253_controls.csv`. Once that file exists, edit it and run `data split`.
 
 For a new CNSSI-1253 edition, transcribe the PDF's tables into a new `data/cnssi-1253_<date>_csv/cnssi-1253_controls.csv`, run `data split --write`, and pass `--data` to the commands.
 
@@ -225,7 +232,8 @@ The original Python and Swift scripts remain in `scripts/` for historical reprod
 
 ## Project layout
 
-* [builds](/builds/): baseline bundles per OS release. Folders from before 27.0 use the legacy layout (`baseline/`, no manifest).
+* [builds](/builds/): baseline bundles per OS release. Folders from before 27.0 use the legacy layout (`baseline/`, no manifest) and older names, such as `tahoe_cnssi-1253`.
+* [contributions](/contributions/): drafts for upstream discussion, such as the issue describing the cnssi-1253 baseline updates.
 * [curation](/curation/): reviewed curation decisions per release.
 * [data](/data/): the CNSSI-1253 PDFs, spreadsheets and control tables.
 * [scripts](/scripts/): the pull request helper and historical scripts.
