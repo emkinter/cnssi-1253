@@ -15,6 +15,7 @@ Projects/
 
 Sections, from most to least common:
 
+* [One-time setup](SETUP.md): a separate page, for a new Mac
 * [Quick start](#quick-start): every command, in order
 * [Creating CNSSI-1253 baselines for a new OS release](#creating-cnssi-1253-baselines-for-a-new-os-release)
 * [Contributing to usnistgov/macos_security](#contributing-to-usnistgovmacos_security): overview and setup
@@ -31,40 +32,11 @@ Every command shows a preview first. Files change only with `--write`, `--apply`
 
 ## Quick start
 
-Every command, from a new Mac to both pull requests, in the order you run them. Each block starts with the `cd` it needs. Replace `27.0` with the release you're working on and `<you>` with your GitHub username. The sections linked from each heading explain the steps and what to expect.
+Every command, from creating the baselines to both pull requests, in the order you run them. Each block starts with the `cd` it needs. Replace `27.0` with the release you're working on and `<you>` with your GitHub username. The sections linked from each heading explain the steps and what to expect.
 
-### A. One-time setup
+### A. One-time setup ([details](SETUP.md))
 
-You need [Git](https://git-scm.com), Swift 6.2 or later (Xcode or the command line tools), Python 3 and the [GitHub CLI](https://cli.github.com) (`gh`).
-
-```sh
-# Sign in to GitHub
-gh auth login
-gh auth status                                   # shows your account
-
-# Clone the three repositories side by side
-mkdir -p ~/Projects && cd ~/Projects
-git clone -b next https://github.com/emkinter/ComplianceKit.git
-git clone -b next https://github.com/emkinter/macos_security_cnssi.git
-gh repo fork usnistgov/macos_security --clone    # your fork as origin, usnistgov as upstream
-
-# Check the mSCP remotes
-cd ~/Projects/macos_security
-git remote -v                                    # upstream → usnistgov, origin → your fork
-
-# mSCP's Python environment, needed only to check the references' rendering
-python3 -m venv .venv
-source .venv/bin/activate
-python3 -m pip install --upgrade -r requirements-dev.txt
-deactivate
-
-# Build and test cnssi
-cd ~/Projects/macos_security_cnssi
-swift build
-swift test
-```
-
-Already have an mSCP checkout? See [One-time setup: fork and remotes](#one-time-setup-fork-and-remotes) instead of the `gh repo fork` line.
+On a new Mac, follow [SETUP.md](SETUP.md) once: sign in to GitHub, clone the three repositories, set up mSCP's remotes and Python environment, and build `cnssi`.
 
 ### B. Create the baselines for a release ([details](#creating-cnssi-1253-baselines-for-a-new-os-release))
 
@@ -567,25 +539,6 @@ Convert a legacy bundle's baseline to the current format, for releases the mSCP 
 
 ```sh
 swift run cnssi migrate builds/tahoe_cnssi-1253/cnssi-1253_high/baseline/cnssi-1253_high.yaml --version 26.0 --id cnssi-1253_high_macos_26.0                         # preview
-### Cross-reference pages
-
-The [CNSSI-1253 cross-reference](docs/cnssi-1253/README.md) is generated from the control table: one page per code ([CH](docs/cnssi-1253/CH.md) … [AL](docs/cnssi-1253/AL.md)) listing its 800-53r5 controls, an index with the full control matrix, and [`cnssi-1253-cross-reference.json`](docs/cnssi-1253/cnssi-1253-cross-reference.json) for tools. Every control links to its [Control Freak](https://controlfreak.risk-redux.io) page, such as `AC-2(1)` to `https://controlfreak.risk-redux.io/controls/AC-02(01)`. Regenerate them whenever the control table changes:
-
-```sh
-swift run cnssi data crossref            # preview: lists the pages that would change
-swift run cnssi data crossref --write
-```
-
-Because each code has a stable address, ComplianceKit can link a rule's `references.cnss.cnssi-1253` codes with one template:
-
-| ComplianceKit key | Address |
-| --- | --- |
-| `ReferenceLinks.reference.cnssi-1253` | `https://github.com/emkinter/macos_security_cnssi/blob/main/docs/cnssi-1253/{id}.md` |
-| `ReferenceLinks.reference.800-53r5` | `https://controlfreak.risk-redux.io/controls/{paddedID}` (already shipped) |
-| `ReferenceLinks.tag.cnssi-1253` | `https://github.com/emkinter/macos_security_cnssi/blob/main/docs/cnssi-1253/README.md` |
-
-The addresses point at `main`, so they work once the pages are merged there. Pass `--base-url` to publish them elsewhere and `--output` to write them to another folder.
-
 swift run cnssi migrate builds/tahoe_cnssi-1253/cnssi-1253_high/baseline/cnssi-1253_high.yaml --version 26.0 --id cnssi-1253_high_macos_26.0 --output /tmp/tahoe-high  # writes a new folder
 ```
 
@@ -614,10 +567,28 @@ swift run cnssi data consolidate --write    # create cnssi-1253_controls.csv fro
 
 For a new CNSSI-1253 edition, transcribe the PDF's tables into a new `data/cnssi-1253_<date>_csv/cnssi-1253_controls.csv`, run `data split --write`, and pass `--data` to the commands.
 
+### Cross-reference pages
+
+The [CNSSI-1253 cross-reference](docs/cnssi-1253/README.md) is generated from the control table: one page per code ([CH](docs/cnssi-1253/CH.md) … [AL](docs/cnssi-1253/AL.md)) listing its 800-53r5 controls, an index with the full control matrix, and [`cnssi-1253-cross-reference.json`](docs/cnssi-1253/cnssi-1253-cross-reference.json) for tools. Every control links to its [Control Freak](https://controlfreak.risk-redux.io) page, such as `AC-2(1)` to `https://controlfreak.risk-redux.io/controls/AC-02(01)`. Regenerate them whenever the control table changes:
+
+```sh
+swift run cnssi data crossref            # preview: lists the pages that would change
+swift run cnssi data crossref --write
+```
+
+Because each code has a stable address, ComplianceKit can link a rule's `references.cnss.cnssi-1253` codes with one template:
+
+| ComplianceKit key | Address |
+| --- | --- |
+| `ReferenceLinks.reference.cnssi-1253` | `https://github.com/emkinter/macos_security_cnssi/blob/main/docs/cnssi-1253/{id}.md` |
+| `ReferenceLinks.reference.800-53r5` | `https://controlfreak.risk-redux.io/controls/{paddedID}` (already shipped) |
+| `ReferenceLinks.tag.cnssi-1253` | `https://github.com/emkinter/macos_security_cnssi/blob/main/docs/cnssi-1253/README.md` |
+
+The addresses point at `main`, so they work once the pages are merged there. Pass `--base-url` to publish them elsewhere and `--output` to write them to another folder.
+
 ------------------------------------------------------------------------------------------
 
 ## Building and testing
-* [docs/cnssi-1253](docs/cnssi-1253/README.md): the generated CNSSI-1253 cross-reference, linking codes to 800-53r5 controls on Control Freak.
 
 Requires Swift 6.2 or later and macOS 14 or later.
 
@@ -646,7 +617,9 @@ The original Python and Swift scripts remain in `scripts/` for historical reprod
 * [contributions](/contributions/): issue drafts for upstream discussion, one for the [baseline tag fixes](contributions/cnssi-1253-baseline-updates-issue.md) and one for the [CNSSI-1253 references](contributions/cnssi-1253-references-issue.md).
 * [curation](/curation/): reviewed curation decisions per release.
 * [data](/data/): the CNSSI-1253 PDFs, spreadsheets and control tables.
+* [docs/cnssi-1253](docs/cnssi-1253/README.md): the generated CNSSI-1253 cross-reference, linking codes to 800-53r5 controls on Control Freak.
 * [scripts](/scripts/): the pull request helper and historical scripts.
 * [Sources](/Sources/) and [Tests](/Tests/): the Swift package.
+* [SETUP.md](SETUP.md): one-time setup on a new Mac.
 
 mSCP receives three uniform baselines: `cnssi-1253_low`, `cnssi-1253_moderate` and `cnssi-1253_high`. Mixed categorizations can be planned and installed locally with `--profile`.
