@@ -2,6 +2,8 @@
 
 This project creates CNSSI-1253 baselines for the [macOS Security Compliance Project (mSCP)](https://github.com/usnistgov/macos_security) and prepares them for contribution upstream. The `cnssi` tool is built on the [ComplianceKit](https://github.com/emkinter/ComplianceKit) package and needs no Python.
 
+**[CNSSI-1253 cross-reference](docs/cnssi-1253/README.md):** the NIST 800-53r5 controls each CNSSI-1253 code (CH … AL) selects, with every control linked to [Control Freak](https://controlfreak.risk-redux.io).
+
 Clone [macos_security](https://github.com/usnistgov/macos_security), this repository and ComplianceKit (its `next` branch) into the same parent folder. ComplianceKit is a local package dependency, so the folder names must match:
 
 ```
