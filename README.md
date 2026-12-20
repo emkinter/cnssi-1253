@@ -565,6 +565,25 @@ Convert a legacy bundle's baseline to the current format, for releases the mSCP 
 
 ```sh
 swift run cnssi migrate builds/tahoe_cnssi-1253/cnssi-1253_high/baseline/cnssi-1253_high.yaml --version 26.0 --id cnssi-1253_high_macos_26.0                         # preview
+### Cross-reference pages
+
+The [CNSSI-1253 cross-reference](docs/cnssi-1253/README.md) is generated from the control table: one page per code ([CH](docs/cnssi-1253/CH.md) … [AL](docs/cnssi-1253/AL.md)) listing its 800-53r5 controls, an index with the full control matrix, and [`cnssi-1253-cross-reference.json`](docs/cnssi-1253/cnssi-1253-cross-reference.json) for tools. Every control links to its [Control Freak](https://controlfreak.risk-redux.io) page, such as `AC-2(1)` to `https://controlfreak.risk-redux.io/controls/AC-02(01)`. Regenerate them whenever the control table changes:
+
+```sh
+swift run cnssi data crossref            # preview: lists the pages that would change
+swift run cnssi data crossref --write
+```
+
+Because each code has a stable address, ComplianceKit can link a rule's `references.cnss.cnssi-1253` codes with one template:
+
+| ComplianceKit key | Address |
+| --- | --- |
+| `ReferenceLinks.reference.cnssi-1253` | `https://github.com/emkinter/macos_security_cnssi/blob/main/docs/cnssi-1253/{id}.md` |
+| `ReferenceLinks.reference.800-53r5` | `https://controlfreak.risk-redux.io/controls/{paddedID}` (already shipped) |
+| `ReferenceLinks.tag.cnssi-1253` | `https://github.com/emkinter/macos_security_cnssi/blob/main/docs/cnssi-1253/README.md` |
+
+The addresses point at `main`, so they work once the pages are merged there. Pass `--base-url` to publish them elsewhere and `--output` to write them to another folder.
+
 swift run cnssi migrate builds/tahoe_cnssi-1253/cnssi-1253_high/baseline/cnssi-1253_high.yaml --version 26.0 --id cnssi-1253_high_macos_26.0 --output /tmp/tahoe-high  # writes a new folder
 ```
 
@@ -596,6 +615,7 @@ For a new CNSSI-1253 edition, transcribe the PDF's tables into a new `data/cnssi
 ------------------------------------------------------------------------------------------
 
 ## Building and testing
+* [docs/cnssi-1253](docs/cnssi-1253/README.md): the generated CNSSI-1253 cross-reference, linking codes to 800-53r5 controls on Control Freak.
 
 Requires Swift 6.2 or later and macOS 14 or later.
 
