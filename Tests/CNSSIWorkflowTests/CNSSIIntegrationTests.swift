@@ -4,20 +4,45 @@ import ComplianceKitCore
 import ComplianceKitPersistence
 @testable import CNSSIWorkflow
 
-/// Runs against the sibling `macos_security` checkout when it is present. Nothing in it is changed.
+/// Runs against the sibling `macos_security` checkout when it is present and on an mSCP 2.0 branch, whichever one that is.
+/// Nothing in it is changed. Earlier branches keep their rules elsewhere, so they are skipped.
 private nonisolated let siblingRepository = CNSSIMappingTableTests.project.deletingLastPathComponent().appendingPathComponent("macos_security")
 private nonisolated let siblingRepositoryAvailable = FileManager.default.fileExists(atPath: siblingRepository.appendingPathComponent("src/mscp/data/rules").path)
 
-@Suite(.serialized, .enabled(if: siblingRepositoryAvailable, "Needs a sibling macos_security checkout"))
+@Suite(.serialized, .enabled(if: siblingRepositoryAvailable, "Needs a sibling macos_security checkout on an mSCP 2.0 branch"))
 struct CNSSIIntegrationTests {
     static let project = CNSSIMappingTableTests.project
     static let repository = siblingRepository
 
     static func request(targets: [RuleTarget] = [RuleTarget(platform: .macOS, version: "27.0")],
                         profiles: [ImpactProfile] = ImpactLevel.allCases.map(ImpactProfile.uniform),
-                        curated: Bool = true) throws -> CNSSIPlanRequest {
+                        curated: Bool = true, repository: URL = Self.repository) throws -> CNSSIPlanRequest {
         CNSSIPlanRequest(repositoryURL: repository, dataDirectory: CNSSIMappingTableTests.data, targets: targets, profiles: profiles,
             curation: curated ? try CNSSICuration.load(project.appendingPathComponent("curation/cnssi-1253_27.0.json")) : .empty)
+    }
+
+    /// Copies the checkout's sources to `folder` without CNSSI-1253 references, and with all three level tags on `taggedRule`.
+    /// A contribution's own branch already has its edits, so this gives every branch the same starting point.
+    static func repositoryBeforeContributions(in folder: URL, taggedRule: String) throws -> URL {
+        let copy = folder.appendingPathComponent("macos_security")
+        try FileManager.default.createDirectory(at: copy, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: repository.appendingPathComponent("src"), to: copy.appendingPathComponent("src"))
+        let editor = MSCPSourceEditor()
+        let rules = copy.appendingPathComponent("src/mscp/data/rules")
+        for case let url as URL in try #require(FileManager.default.enumerator(at: rules, includingPropertiesForKeys: nil))
+        where url.pathExtension == "yaml" {
+            var text = try String(contentsOf: url, encoding: .utf8)
+            if try editor.list(at: CNSSIContribution.referencePath, in: text) != nil {
+                text = try editor.settingList([], at: CNSSIContribution.referencePath, in: text)
+            }
+            if url.deletingPathExtension().lastPathComponent == taggedRule {
+                let levels = ImpactLevel.allCases.map(\.tag)
+                let others = try #require(try editor.list(at: ["tags"], in: text)).filter { !levels.contains($0) }
+                text = try editor.settingList(others + levels, at: ["tags"], in: text, preservingOrder: true)
+            }
+            try Data(text.utf8).write(to: url)
+        }
+        return copy
     }
 
     @Test func uncuratedSmartcardVariantsBlockWriting() async throws {
@@ -67,10 +92,15 @@ struct CNSSIIntegrationTests {
     }
 
     @Test func contributionsPlanEditsWithoutTouchingTheCheckout() async throws {
-        let rule = Self.repository.appendingPathComponent("src/mscp/data/rules/auth/auth_smartcard_certificate_trust_enforce_high.yaml")
+        let smartcard = "auth_smartcard_certificate_trust_enforce_high"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cnssi-contribution-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let repository = try Self.repositoryBeforeContributions(in: folder, taggedRule: smartcard)
+        let rule = repository.appendingPathComponent("src/mscp/data/rules/auth/\(smartcard).yaml")
         let before = try Data(contentsOf: rule)
         let plan = try await CNSSIWorkflow().plan(Self.request(targets: [.init(platform: .macOS, version: "27.0"),
-                                                                         .init(platform: .iOS, version: "27.0")]))
+                                                                         .init(platform: .iOS, version: "27.0")],
+                                                               repository: repository))
         defer { plan.discard() }
         let references = try await CNSSIContribution().referencesPlan(plan)
         #expect(!references.isEmpty)
@@ -83,7 +113,7 @@ struct CNSSIIntegrationTests {
                     "\(change.url.lastPathComponent) should only gain lines")
         }
         let baseline = try await CNSSIContribution().baselinePlan(plan)
-        #expect(baseline.entries.contains { $0.ruleID == "auth_smartcard_certificate_trust_enforce_high" && $0.change.removed == ["cnssi-1253_moderate", "cnssi-1253_low"] })
+        #expect(baseline.entries.contains { $0.ruleID == smartcard && Set($0.change.removed) == ["cnssi-1253_moderate", "cnssi-1253_low"] })
         #expect(baseline.unmappableRules.contains("os_password_autofill_disable"))
         #expect(try Data(contentsOf: rule) == before)
     }

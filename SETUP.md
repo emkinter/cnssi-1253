@@ -62,6 +62,6 @@ swift build
 swift test
 ```
 
-The integration tests run against `~/Projects/macos_security` and never change it. The other tests need no checkout.
+The integration tests run against `~/Projects/macos_security` on any mSCP 2.0 branch and never change it. On an older branch, they are skipped. The other tests need no checkout.
 
 Next: [create the baselines for a release](README.md#b-create-the-baselines-for-a-release-details), or for Linux, see [Using another repository](README.md#using-another-repository).

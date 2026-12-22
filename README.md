@@ -641,7 +641,7 @@ The addresses point at `main`, so they work once the pages are merged there. Pas
 
 Requires Swift 6.2 or later and macOS 14 or later.
 
-* **SwiftPM:** `swift run cnssi --help` lists every command. Run the tests with `swift test`. The integration tests run against the sibling `macos_security` checkout when it is present and never change it. The rest need no checkout, and include a small Linux-style repository.
+* **SwiftPM:** `swift run cnssi --help` lists every command. Run the tests with `swift test`. The integration tests run against the sibling `macos_security` checkout when it is present and on any mSCP 2.0 branch, and never change it. The rest need no checkout, and include a small Linux-style repository.
 * **Xcode:** the [Xcode project](macos_security_cnssi.xcodeproj) has shared schemes for `cnssi`, `cnssi-baseline-generator` and `cnssi-merge`. They use the repository root as their working directory and build with ad-hoc signing, so no development team is needed.
 
 The library code uses main-actor isolation by default; pure data types are `nonisolated`. The libraries are:
