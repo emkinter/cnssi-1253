@@ -1,14 +1,15 @@
 import ArgumentParser
 import ComplianceKitCore
 
-/// `cnssi` — CNSSI-1253 baselines for mSCP, powered by ComplianceKit.
+/// `cnssi` — CNSSI-1253 baselines for mSCP and other security compliance repositories, powered by ComplianceKit.
 public struct CNSSICommand: AsyncParsableCommand {
     public static let configuration = CommandConfiguration(
         commandName: "cnssi",
-        abstract: "Plan, install and contribute CNSSI-1253 baselines for the macOS Security Compliance Project.",
+        abstract: "Plan, install and contribute CNSSI-1253 baselines for the macOS Security Compliance Project and other repositories with rules in its format.",
         discussion: """
         Every command previews by default. Add --write, --apply or --output to change files.
-        The upstream mSCP checkout is changed only by `contribute … --apply` and `install --apply`.
+        Rules come from ../macos_security unless --repository names another checkout, such as the Linux
+        Security Compliance Project's. The checkout is changed only by `contribute … --apply` and `install --apply`.
         """,
         subcommands: [PlanCommand.self, InstallCommand.self, GuidanceCommand.self, ContributeCommand.self,
                       HistoryCommand.self, MigrateCommand.self, DataCommand.self])

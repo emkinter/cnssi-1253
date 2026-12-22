@@ -2,12 +2,11 @@ import Foundation
 import CKData
 import ComplianceKitCore
 
-/// Every planned baseline for one request. Planning never changes the mSCP checkout.
+/// Every planned baseline for one request. Planning never changes the rule repository.
 public nonisolated struct CNSSIPlan: Sendable {
     public var repositoryURL: URL
     public var dataDirectory: URL
     public var mappingDigest: String
-    public var curation: CNSSICuration
     public var baselines: [CNSSIBaselinePlan]
     /// Holds derived mapping CSVs; remove it with `discard()` once writing is finished.
     public var scratchDirectory: URL
@@ -38,6 +37,13 @@ public nonisolated struct CNSSIPlan: Sendable {
         }
     }
 
+    /// What to know about the repository, such as draft rules that were skipped.
+    public var notices: [RepositoryDiagnostic] {
+        baselines.flatMap(\.generation.notices).reduce(into: []) { result, notice in
+            if !result.contains(where: { $0.path == notice.path && $0.message == notice.message }) { result.append(notice) }
+        }
+    }
+
     public func discard() {
         try? FileManager.default.removeItem(at: scratchDirectory)
     }
@@ -47,16 +53,19 @@ public nonisolated struct CNSSIPlan: Sendable {
 public nonisolated struct CNSSIBaselinePlan: Sendable {
     public var target: RuleTarget
     public var profile: ImpactProfile
+    /// The decisions applied to this baseline.
+    public var curation: CNSSICuration
     public var generation: BaselineGenerationPlan
     /// Selected rule variants that configure one setting differently and need a curation decision.
     public var conflicts: [[String]]
     /// Curated organization-defined values for selected rules.
     public var organizationDefinedValues: [String: YAMLValue]
 
-    public init(target: RuleTarget, profile: ImpactProfile, generation: BaselineGenerationPlan,
+    public init(target: RuleTarget, profile: ImpactProfile, curation: CNSSICuration = .empty, generation: BaselineGenerationPlan,
                 conflicts: [[String]], organizationDefinedValues: [String: YAMLValue] = [:]) {
         self.target = target
         self.profile = profile
+        self.curation = curation
         self.generation = generation
         self.conflicts = conflicts
         self.organizationDefinedValues = organizationDefinedValues
@@ -86,7 +95,7 @@ public nonisolated struct CNSSIBaselinePlan: Sendable {
 public nonisolated enum ControlAssessment: String, Codable, Sendable, CaseIterable {
     /// `XX-1` policy and procedures controls, met by documentation rather than configuration.
     case policyAndProcedures = "policy-and-procedures"
-    /// A technical control with no mSCP rule; assess separately or propose a rule.
+    /// A technical control with no rule; assess separately or propose a rule.
     case noRule = "no-rule"
 
     public init(control: String) {

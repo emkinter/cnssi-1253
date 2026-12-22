@@ -35,10 +35,10 @@ public struct CNSSIBundleWriter {
 
     public func write(_ plan: CNSSIPlan, parent: URL? = nil) throws -> [CNSSIGenerationSummary] {
         let pairs = try preflight(plan, parent: parent)
-        return try pairs.map { try write($0.0, to: $0.1, mappingDigest: plan.mappingDigest, curation: plan.curation) }
+        return try pairs.map { try write($0.0, to: $0.1, mappingDigest: plan.mappingDigest) }
     }
 
-    func write(_ plan: CNSSIBaselinePlan, to destination: URL, mappingDigest: String, curation: CNSSICuration) throws -> CNSSIGenerationSummary {
+    func write(_ plan: CNSSIBaselinePlan, to destination: URL, mappingDigest: String) throws -> CNSSIGenerationSummary {
         try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
         try plan.generation.write(to: destination)
 
@@ -59,7 +59,7 @@ public struct CNSSIBundleWriter {
             try Data(document.yaml().utf8).write(to: url, options: .atomic)
         }
 
-        let summary = try CNSSIGenerationSummary(plan: plan, mappingDigest: mappingDigest, curation: curation,
+        let summary = try CNSSIGenerationSummary(plan: plan, mappingDigest: mappingDigest, curation: plan.curation,
             outputPath: Self.relativePath(from: projectDirectory, to: destination), manifest: manifest)
         try summary.data().write(to: destination.appendingPathComponent(CNSSIGenerationSummary.filename), options: .atomic)
         return summary

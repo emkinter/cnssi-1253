@@ -5,16 +5,18 @@ import CNSSIWorkflow
 
 /// Inputs shared by every planning command.
 struct PlanningOptions: ParsableArguments {
-    @Option(name: .customLong("macos-security"), help: "mSCP checkout (default: ../macos_security next to the project).")
+    @Option(name: [.customLong("repository"), .customLong("macos-security")],
+            help: "Checkout with rules in the mSCP 2.0 format (default: ../macos_security next to the project).")
     var repository: String?
 
-    @Option(name: .customLong("project"), help: "macos_security_cnssi checkout (default: current directory).")
+    @Option(name: .customLong("project"), help: "This project's checkout (default: current directory).")
     var project: String = "."
 
-    @Option(name: .customLong("version"), help: "Target OS release, such as 27.0.")
-    var version: String
+    @Option(name: .customLong("version"), help: "Target OS release, such as 27.0. Applies to each --platform without its own.")
+    var version: String?
 
-    @Option(name: .customLong("platform"), help: "macOS, iOS or visionOS. Repeat for several.")
+    @Option(name: .customLong("platform"),
+            help: "A platform the repository has rules for, such as macOS, or with a release, such as ubuntu:24.04. Repeat for several.")
     var platforms: [String] = []
 
     @Option(name: .customLong("level"), help: "low, moderate, high or all. Repeat for several (default: all).")
@@ -26,25 +28,31 @@ struct PlanningOptions: ParsableArguments {
     @Option(name: .customLong("data"), help: "Mapping directory (default: data/cnssi-1253_2022.12.22_csv).")
     var data: String?
 
-    @Option(name: .customLong("curation"), help: "Curation JSON (default: curation/cnssi-1253_<version>.json when present).")
+    @Option(name: .customLong("curation"), help: "Curation JSON (default: curation/cnssi-1253_<platform>_<version>.json or curation/cnssi-1253_<version>.json, when present).")
     var curation: String?
 
-    @Flag(name: .customLong("no-curation"), help: "Ignore the default curation file.")
+    @Flag(name: .customLong("no-curation"), help: "Ignore the default curation files.")
     var noCuration = false
 
     @Flag(name: .customLong("verbose"), help: "List every unmatched control, not only the counts. `plan` always lists them.")
     var verbose = false
 
-    func resolve(defaultPlatforms: [ContentPlatform] = [.macOS]) throws -> PlanningInput {
+    /// Which platforms to plan when no `--platform` is given.
+    enum DefaultPlatforms: Sendable {
+        /// macOS when the repository has rules for that release of it, or else every platform that has that release.
+        case primary
+        /// Every platform the repository has rules for with that release, for files all platforms share.
+        case all
+    }
+
+    func resolve(defaultPlatforms: DefaultPlatforms = .primary) async throws -> PlanningInput {
         let project = Self.url(project)
         let repository = repository.map(Self.url) ?? project.deletingLastPathComponent().appendingPathComponent("macos_security")
-        guard MacOSVersion.from(versionString: version) != nil else { throw ValidationError("Invalid --version \(version)") }
-        let platforms = try platforms.isEmpty ? defaultPlatforms : platforms.map {
-            guard let platform = ContentPlatform(name: $0), [.macOS, .iOS, .visionOS].contains(platform) else {
-                throw ValidationError("--platform must be macOS, iOS or visionOS")
-            }
-            return platform
+        guard CKRepository(rootPath: repository).containsRules else {
+            throw ValidationError("No rules were found in \(repository.path). Name a checkout with --repository.")
         }
+        let targets = platforms.isEmpty ? try await Self.targets(in: repository, version: version, default: defaultPlatforms)
+            : try platforms.map { try Self.target($0, version: version) }
         var selected: [ImpactProfile] = []
         for level in levels.isEmpty && profiles.isEmpty ? ["all"] : levels {
             if level == "all" { selected += ImpactLevel.allCases.reversed().map(ImpactProfile.uniform) }
@@ -59,13 +67,54 @@ struct PlanningOptions: ParsableArguments {
         }
         var unique: [ImpactProfile] = []
         for profile in selected where !unique.contains(profile) { unique.append(profile) }
-        let defaultCuration = project.appendingPathComponent("curation/cnssi-1253_\(RuleTarget.wireVersion(version)).json")
-        let curationURL = noCuration ? nil : curation.map(Self.url)
-            ?? (FileManager.default.fileExists(atPath: defaultCuration.path) ? defaultCuration : nil)
+        var curations: [RuleTarget: URL] = [:]
+        for target in targets where !noCuration {
+            curations[target] = curation.map(Self.url) ?? Self.defaultCuration(for: target, project: project)
+        }
         return PlanningInput(project: project, repository: repository,
             data: data.map(Self.url) ?? project.appendingPathComponent("data/cnssi-1253_2022.12.22_csv"),
-            targets: Array(Set(platforms)).sorted { $0.rawValue < $1.rawValue }.map { RuleTarget(platform: $0, version: version) },
-            profiles: unique, curation: curationURL, verbose: verbose)
+            targets: Self.ordered(targets), profiles: unique, curations: curations, verbose: verbose)
+    }
+
+    /// Reads `macOS` or `ubuntu:24.04`.
+    static func target(_ text: String, version: String?) throws -> RuleTarget {
+        let parts = text.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        guard let platform = ContentPlatform(name: parts[0]) else { throw ValidationError("Unknown --platform \(text)") }
+        guard let version = parts.count == 2 ? parts[1] : version else {
+            throw ValidationError("Add --version, or the release to the platform, such as --platform \(parts[0]):<version>")
+        }
+        guard RuleTarget.isVersionKey(version) else { throw ValidationError("Invalid version \(version) for \(platform.rawValue)") }
+        return RuleTarget(platform: platform, version: version)
+    }
+
+    /// The targets a release names when no platform is given.
+    static func targets(in repository: URL, version: String?, default choice: DefaultPlatforms) async throws -> [RuleTarget] {
+        guard let version else { throw ValidationError("Add --version, or --platform with a release, such as --platform ubuntu:24.04") }
+        guard RuleTarget.isVersionKey(version) else { throw ValidationError("Invalid --version \(version)") }
+        await CKLogger.shared.setDestinations([])
+        let available = Set(try await ComplianceKit(repositoryPath: repository).loadAllRules().flatMap(\.targets))
+        let matching = available.filter { $0 == RuleTarget(platform: $0.platform, version: version) }
+        guard !matching.isEmpty else {
+            let names = ordered(available).map { "\($0.platform.rawValue) \($0.version)" }.joined(separator: ", ")
+            throw ValidationError("No rules support version \(version). \(repository.lastPathComponent) has rules for \(names).")
+        }
+        if choice == .primary, let mac = matching.first(where: { $0.platform == .macOS }) { return [mac] }
+        return ordered(matching)
+    }
+
+    /// Unique targets by platform name, then release.
+    static func ordered(_ targets: some Sequence<RuleTarget>) -> [RuleTarget] {
+        Set(targets).sorted {
+            $0.platform == $1.platform ? $0.version.compare($1.version, options: .numeric) == .orderedAscending
+                : $0.platform.rawValue < $1.platform.rawValue
+        }
+    }
+
+    /// Decisions for one platform's release, or else those for the release on every platform.
+    static func defaultCuration(for target: RuleTarget, project: URL) -> URL? {
+        ["\(target.platform.metadataKey)_\(target.version)", target.version]
+            .map { project.appendingPathComponent("curation/cnssi-1253_\($0).json") }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     static func url(_ path: String) -> URL {
@@ -82,7 +131,8 @@ struct PlanningInput: Sendable {
     var data: URL
     var targets: [RuleTarget]
     var profiles: [ImpactProfile]
-    var curation: URL?
+    /// The curation file for each target that has one.
+    var curations: [RuleTarget: URL] = [:]
     /// List every unmatched control in the plan summary.
     var verbose = false
 }

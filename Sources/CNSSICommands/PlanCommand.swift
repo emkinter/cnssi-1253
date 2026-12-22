@@ -17,7 +17,7 @@ struct PlanCommand: AsyncParsableCommand {
     var write = false
 
     func run() async throws {
-        try await Self.perform(planning.resolve(), output: output.map(PlanningOptions.url), write: write)
+        try await Self.perform(await planning.resolve(), output: output.map(PlanningOptions.url), write: write)
     }
 
     @MainActor static func perform(_ input: PlanningInput, output: URL?, write: Bool) async throws {
@@ -26,7 +26,7 @@ struct PlanCommand: AsyncParsableCommand {
         let writer = CNSSIBundleWriter(projectDirectory: input.project)
         CNSSIActions.report(plan, writer: writer, parent: output)
         guard write else {
-            print("\nPreview complete. Add --write to save bundles. The mSCP checkout is unchanged.")
+            print("\nPreview complete. Add --write to save bundles. The rule repository is unchanged.")
             return
         }
         let summaries = try writer.write(plan, parent: output)

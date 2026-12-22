@@ -2,7 +2,7 @@ import Foundation
 import CKData
 import ComplianceKitCore
 
-/// Installs planned baselines into an mSCP `custom/` directory instead of editing upstream rules.
+/// Installs planned baselines into a repository's `custom/` directory instead of editing upstream rules.
 ///
 /// All planned levels are combined into one reviewable change set, so a rule selected by
 /// several levels receives every tag and code in a single file. Unrelated custom content is kept.

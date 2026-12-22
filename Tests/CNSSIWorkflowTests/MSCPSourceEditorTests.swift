@@ -36,6 +36,12 @@ import ComplianceKitCore
         #expect(Self.changedLines(Self.rule, result) == 2)
     }
 
+    @Test func keepsCommentsInLists() throws {
+        let source = "tags:\n  - manual # Can this be checked?\n  # From CNSSI\n  - 'cnssi-1253_high' # old\n  - ssh\n"
+        #expect(try editor.settingList(["manual", "ssh", "cnssi-1253_low"], at: ["tags"], in: source, preservingOrder: true)
+                == "tags:\n  - manual # Can this be checked?\n  # From CNSSI\n  - ssh\n  - cnssi-1253_low\n")
+    }
+
     @Test func addsCNSSReferencesAtTheEndOfReferences() throws {
         let result = try editor.settingList(["CH", "IH"], at: CNSSIContribution.referencePath, in: Self.rule)
         #expect(result.contains("      - CCI-000001\n  cnss:\n    cnssi-1253:\n      - CH\n      - IH\nplatforms:"))

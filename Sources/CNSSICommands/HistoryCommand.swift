@@ -11,7 +11,7 @@ struct HistoryCommand: AsyncParsableCommand {
     struct ListCommand: AsyncParsableCommand {
         static let configuration = CommandConfiguration(commandName: "list", abstract: "List generations, newest first.")
 
-        @Option(name: .customLong("project"), help: "macos_security_cnssi checkout (default: current directory).")
+        @Option(name: .customLong("project"), help: "This project's checkout (default: current directory).")
         var project: String = "."
 
         @Option(name: .customLong("baseline"), help: "Only this baseline ID.")
@@ -39,7 +39,7 @@ struct HistoryCommand: AsyncParsableCommand {
             commandName: "diff",
             abstract: "Compare two generations, such as the same level on consecutive releases.")
 
-        @Option(name: .customLong("project"), help: "macos_security_cnssi checkout (default: current directory).")
+        @Option(name: .customLong("project"), help: "This project's checkout (default: current directory).")
         var project: String = "."
 
         @Argument(help: "Older generation (ID prefix from `cnssi history list`).")

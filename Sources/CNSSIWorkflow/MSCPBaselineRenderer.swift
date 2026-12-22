@@ -45,10 +45,16 @@ public nonisolated struct MSCPBaselineRenderer {
         }
         lines.append("parent_values: \(baseline.parent ?? "recommended")")
         if let platform = baseline.platform {
-            lines += ["platform:", "  os: \(platform.os)", "  version: \(platform.version)"]
+            lines += ["platform:", "  os: \(MSCPSourceEditor.scalar(platform.os))", "  version: \(Self.version(platform.version))"]
         }
         lines += profileLines(for: baseline)
         return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// Quotes a version that YAML would read as a different number, such as `24.10`.
+    static func version(_ text: String) -> String {
+        guard let number = Double(text) else { return MSCPSourceEditor.scalar(text) }
+        return text == String(number) || text == String(Int(number)) ? text : quoted(text)
     }
 
     static func quoted(_ text: String) -> String { "'" + text.replacingOccurrences(of: "'", with: "''") + "'" }

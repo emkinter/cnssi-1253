@@ -30,6 +30,6 @@ let package = Package(
         .executableTarget(name: "cnssi", dependencies: ["CNSSICommands"], swiftSettings: mainActorByDefault),
         .executableTarget(name: "cnssi-baseline-generator", dependencies: ["CNSSICommands"], swiftSettings: mainActorByDefault),
         .executableTarget(name: "cnssi-merge", dependencies: ["CNSSICommands"], swiftSettings: mainActorByDefault),
-        .testTarget(name: "CNSSIWorkflowTests", dependencies: ["CNSSIWorkflow"], swiftSettings: mainActorByDefault)
+        .testTarget(name: "CNSSIWorkflowTests", dependencies: ["CNSSIWorkflow", "CNSSICommands"], swiftSettings: mainActorByDefault)
     ]
 )

@@ -1,7 +1,7 @@
 import Foundation
 import ComplianceKitCore
 
-/// Merges rule overlays from bundles into the mSCP rule files, for the deprecated `cnssi-merge`.
+/// Merges rule overlays from bundles into the repository's rule files, for the deprecated `cnssi-merge`.
 ///
 /// Like the original `cnssi-merge.py`, overlays for rules the checkout does not have are reported
 /// and skipped instead of stopping the merge.
@@ -46,9 +46,9 @@ public struct CNSSIOverlayMerge {
 }
 
 public struct CNSSIOverlayMergePlan: Sendable {
-    /// Validated edits to the mSCP rule files, or `nil` when every overlay's rule is missing.
+    /// Validated edits to the rule files, or `nil` when every overlay's rule is missing.
     var overlays: OverlayApplicationPlan?
-    /// Overlay files whose rule the mSCP checkout does not have. They are not merged.
+    /// Overlay files whose rule the repository does not have. They are not merged.
     public var missing: [URL]
 
     /// The rule files that change.

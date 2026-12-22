@@ -6,23 +6,23 @@ import CNSSIWorkflow
 struct GuidanceCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "guidance",
-        abstract: "Render guidance, profiles or scripts for one planned baseline, without merging anything into mSCP.")
+        abstract: "Render guidance, profiles or scripts for one planned baseline, without merging anything into the repository.")
 
     @OptionGroup var planning: PlanningOptions
 
     @Option(name: .customLong("artifacts"), help: "Comma-separated: \(GuidanceArtifact.allCases.map(\.rawValue).joined(separator: ", ")).")
     var artifacts: String = "html,pdf"
 
-    @Option(name: .customLong("organization"), help: "Organization shown in the guidance.")
-    var organization: String = "macOS Security Compliance Project"
+    @Option(name: .customLong("organization"), help: "Organization shown in the guidance (default: the project that publishes the rules).")
+    var organization: String?
 
     @Option(name: .customLong("output"), help: "New folder for the artifacts. Without it, only a preview is shown.")
     var output: String?
 
     func run() async throws {
-        let input = try planning.resolve()
+        let input = try await planning.resolve()
         guard input.targets.count == 1, input.profiles.count == 1 else {
-            throw ValidationError("Choose exactly one --platform and one --level or --profile")
+            throw ValidationError("Choose exactly one --platform and version, and one --level or --profile")
         }
         let kinds = try artifacts.split(separator: ",").map { name -> GuidanceArtifact in
             guard let kind = GuidanceArtifact(rawValue: name.trimmingCharacters(in: .whitespaces)) else {
@@ -30,7 +30,8 @@ struct GuidanceCommand: AsyncParsableCommand {
             }
             return kind
         }
-        try await Self.perform(input, artifacts: Set(kinds), organization: organization, output: output.map(PlanningOptions.url))
+        try await Self.perform(input, artifacts: Set(kinds), organization: organization ?? CKRepository(rootPath: input.repository).projectName,
+                               output: output.map(PlanningOptions.url))
     }
 
     @MainActor static func perform(_ input: PlanningInput, artifacts: Set<GuidanceArtifact>, organization: String, output: URL?) async throws {

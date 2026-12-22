@@ -2,12 +2,12 @@ import Foundation
 import CKData
 import ComplianceKitCore
 
-/// Prepares the two upstream pull requests for usnistgov/macos_security as reviewable source edits:
+/// Prepares the two upstream pull requests, such as for usnistgov/macos_security, as reviewable source edits:
 ///
 /// - **References**: `references.cnss.cnssi-1253: [CH, IH, …]` on every rule a CNSSI mapping selects.
 /// - **Baselines**: `cnssi-1253_<level>` rule tags and the regenerated `cnssi-1253_<level>_<platform>_<version>` files.
 ///
-/// Edits keep mSCP formatting and touch only the CNSSI fields. Nothing is committed or pushed;
+/// Edits keep the repository's formatting and touch only the CNSSI fields. Nothing is committed or pushed;
 /// `SourceEditPlan.apply()` rejects files that changed after planning.
 public struct CNSSIContribution {
     public static let referencePath = ["references", "cnss", "cnssi-1253"]
@@ -91,11 +91,13 @@ public struct CNSSIContribution {
         let scratch = plan.scratchDirectory.appendingPathComponent("rules")
         try? FileManager.default.removeItem(at: scratch)
         try FileManager.default.createDirectory(at: plan.scratchDirectory, withIntermediateDirectories: true)
-        try FileManager.default.copyItem(at: repository.rulesDirectory, to: scratch)
-        let rulesRoot = repository.rulesDirectory.resolvingSymlinksInPath().standardizedFileURL.path + "/"
-        for (url, text) in retagged {
-            let relative = String(url.resolvingSymlinksInPath().standardizedFileURL.path.dropFirst(rulesRoot.count))
-            try Data(text.utf8).write(to: scratch.appendingPathComponent(relative), options: .atomic)
+        // Copy the rules that loaded, so drafts that were skipped don't stop the selection.
+        let relativePath = Self.relativeRulePath(in: repository)
+        for (url, text) in try await Self.sources(plan.repositoryURL).values.map({ ($0, retagged[$0]) }) {
+            guard let relative = relativePath(url) else { continue }
+            let copy = scratch.appendingPathComponent(relative)
+            try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if let text { try Data(text.utf8).write(to: copy) } else { try Data(contentsOf: url).write(to: copy) }
         }
         for baseline in plan.baselines {
             let target = baseline.target
@@ -121,15 +123,15 @@ public struct CNSSIContribution {
         return result
     }
 
-    /// Every edited rule and baseline must still satisfy the checkout's own mSCP schemas.
+    /// Every edited rule and baseline must still satisfy the repository's own schemas, when it publishes them.
     static func validate(_ contribution: CNSSIContributionPlan, repositoryURL: URL) throws {
-        let schemas = CKRepository(rootPath: repositoryURL).schemaDirectory
-        let rule = try JSONSchemaValidator(contentsOf: schemas.appendingPathComponent("mscp_rule.json"))
-        let baseline = try JSONSchemaValidator(contentsOf: schemas.appendingPathComponent("mscp_baseline.json"))
+        let repository = CKRepository(rootPath: repositoryURL)
+        let rule = try repository.schemaURL(.rule).map { try JSONSchemaValidator(contentsOf: $0) }
+        let baseline = try repository.schemaURL(.baseline).map { try JSONSchemaValidator(contentsOf: $0) }
         var diagnostics: [RepositoryDiagnostic] = []
         for change in contribution.edits.changes {
             let document = try YAMLValue.parse(String(decoding: change.replacement, as: UTF8.self))
-            let validator = change.fields == ["profile"] ? baseline : rule
+            guard let validator = change.fields == ["profile"] ? baseline : rule else { continue }
             diagnostics += validator.validate(document).map {
                 RepositoryDiagnostic(path: change.url.lastPathComponent + $0.path, message: $0.message)
             }
@@ -147,15 +149,33 @@ public struct CNSSIContribution {
         let enforceable = library.rules.filter { !unmanagedClassifications.contains($0.classification) }
         let mappable = Set(enforceable.filter { !$0.references(for: "800-53r5").isEmpty }.map(\.id))
         let unmappable = Set(enforceable.map(\.id)).subtracting(mappable).sorted()
-        let navigator = ComplianceKit(repository: CKRepository(rootPath: plan.repositoryURL))
-        let root = CKRepository(rootPath: plan.repositoryURL).rulesDirectory.resolvingSymlinksInPath().standardizedFileURL.path + "/"
+        let sources = try await Self.sources(plan.repositoryURL)
+        let relativePath = Self.relativeRulePath(in: CKRepository(rootPath: plan.repositoryURL))
         var result: [(String, URL)] = []
         for id in mappable.sorted() {
-            let url = try await navigator.sourceURL(forRule: id)
-            guard url.resolvingSymlinksInPath().standardizedFileURL.path.hasPrefix(root) else { continue }
+            guard let url = sources[id], relativePath(url) != nil else { continue }
             result.append((id, url))
         }
         return (result, unmappable)
+    }
+
+    /// The file each rule loads from.
+    private static func sources(_ repositoryURL: URL) async throws -> [String: URL] {
+        let navigator = ComplianceKit(repository: CKRepository(rootPath: repositoryURL))
+        var result: [String: URL] = [:]
+        for rule in try await navigator.loadAllRules() { result[rule.id] = try await navigator.sourceURL(forRule: rule.id) }
+        return result
+    }
+
+    /// Finds a rule file's path within the repository's rule folders, starting with the folder's position because two
+    /// folders can hold files of the same name. Nil for rules kept elsewhere, such as `custom/`.
+    private static func relativeRulePath(in repository: CKRepository) -> (URL) -> String? {
+        let roots = repository.rulesDirectories.map { $0.resolvingSymlinksInPath().standardizedFileURL.path + "/" }
+        return { url in
+            let path = url.resolvingSymlinksInPath().standardizedFileURL.path
+            guard let index = roots.firstIndex(where: path.hasPrefix) else { return nil }
+            return "\(index)/" + path.dropFirst(roots[index].count)
+        }
     }
 }
 

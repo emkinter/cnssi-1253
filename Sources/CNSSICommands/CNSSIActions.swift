@@ -6,10 +6,12 @@ import CNSSIWorkflow
 @MainActor enum CNSSIActions {
     static func makePlan(_ input: PlanningInput) async throws -> CNSSIPlan {
         await CKLogger.shared.setDestinations([])
-        let curation = try input.curation.map(CNSSICuration.load) ?? .empty
-        if let url = input.curation { print("Curation: \(CNSSIBundleWriter.relativePath(from: input.project, to: url))") }
+        let curations = try input.curations.mapValues(CNSSICuration.load)
+        for path in Set(input.curations.values.map { CNSSIBundleWriter.relativePath(from: input.project, to: $0) }).sorted() {
+            print("Curation: \(path)")
+        }
         return try await CNSSIWorkflow().plan(CNSSIPlanRequest(repositoryURL: input.repository, dataDirectory: input.data,
-            targets: input.targets, profiles: input.profiles, curation: curation))
+            targets: input.targets, profiles: input.profiles, targetCurations: curations))
     }
 
     /// - Parameter listControls: Print every unmatched control; otherwise only the counts.
@@ -31,6 +33,13 @@ import CNSSIWorkflow
             for group in baseline.conflicts { print("  Curation required: \(group.joined(separator: ", "))") }
             if let writer {
                 print("  Output: \(CNSSIBundleWriter.relativePath(from: writer.projectDirectory, to: writer.destination(for: baseline, parent: parent)))")
+            }
+        }
+        if !plan.notices.isEmpty {
+            print("\nAbout this repository:")
+            for notice in plan.notices {
+                let path = notice.path.hasPrefix("/") ? CNSSIBundleWriter.relativePath(from: plan.repositoryURL, to: URL(fileURLWithPath: notice.path)) : notice.path
+                print("  \(path): \(notice.message)")
             }
         }
         if !plan.conflicts.isEmpty {

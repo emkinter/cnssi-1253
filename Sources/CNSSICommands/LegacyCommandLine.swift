@@ -23,10 +23,11 @@ import CNSSIWorkflow
             if level == "all" { profiles = ImpactLevel.allCases.reversed().map(ImpactProfile.uniform) }
             else if let value = ImpactLevel(rawValue: level) { profiles = [.uniform(value)] }
             else { throw CNSSIError.invalidRequest("--level must be low, moderate, high or all") }
+            let target = RuleTarget(platform: .macOS, version: version)
             let input = PlanningInput(project: project, repository: try options.url("--macos-security"),
                 data: options.values["--data"].map(PlanningOptions.url) ?? project.appendingPathComponent("data/cnssi-1253_2022.12.22_csv"),
-                targets: [RuleTarget(platform: .macOS, version: version)], profiles: profiles,
-                curation: options.values["--curation"].map(PlanningOptions.url))
+                targets: [target], profiles: profiles,
+                curations: options.values["--curation"].map { [target: PlanningOptions.url($0)] } ?? [:])
             try await PlanCommand.perform(input, output: options.values["--output"].map(PlanningOptions.url),
                                           write: options.apply && command == "generate")
         case "mapping":
@@ -76,7 +77,7 @@ import CNSSIWorkflow
         }
         if !plan.missing.isEmpty {
             let count = plan.missingRuleIDs.count
-            warn("\(count) \(count == 1 ? "rule is" : "rules are") not in the mSCP checkout and \(count == 1 ? "was" : "were") skipped: \(plan.missingRuleIDs.joined(separator: ", "))")
+            warn("\(count) \(count == 1 ? "rule is" : "rules are") not in the repository and \(count == 1 ? "was" : "were") skipped: \(plan.missingRuleIDs.joined(separator: ", "))")
         }
         print("Validated \(plan.changes.count) changed rules")
         plan.changes.forEach { print($0.ruleID) }

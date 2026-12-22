@@ -14,7 +14,7 @@ public struct CNSSIWorkflow {
         guard !request.targets.isEmpty, !request.profiles.isEmpty else {
             throw CNSSIError.invalidRequest("Choose at least one target and one impact profile")
         }
-        try request.curation.validate()
+        for curation in [request.curation] + request.targetCurations.values { try curation.validate() }
         let table = try CNSSIMappingTable.load(directory: request.dataDirectory)
         let library = try await RuleLibraryWorkflow().load(repositoryURL: request.repositoryURL, targets: request.targets,
                                                            customDirectory: request.customDirectory)
@@ -23,23 +23,20 @@ public struct CNSSIWorkflow {
         var baselines: [CNSSIBaselinePlan] = []
         do {
             for target in request.targets {
-                guard let version = MacOSVersion.from(versionString: target.version) else {
-                    throw CNSSIError.invalidRequest("Invalid target version \(target.version)")
-                }
+                let curation = request.targetCurations[target] ?? request.curation
                 for profile in request.profiles {
                     let inputs = try CNSSIMappingInputs.prepare(table: table, dataDirectory: request.dataDirectory,
                                                                 profile: profile, scratch: scratch)
-                    let exclusions = request.curation.exclusions(for: profile, candidates: candidates[target] ?? [])
+                    let exclusions = curation.exclusions(for: profile, candidates: candidates[target] ?? [])
                     let generation = try await BaselineWorkflow().plan(BaselineGenerationRequest(
-                        repositoryURL: request.repositoryURL, targetVersion: version,
+                        repositoryURL: request.repositoryURL, target: target,
                         baselineID: Self.baselineID(profile: profile, target: target), baselineTag: profile.tag,
                         framework: "cnssi-1253", title: Self.title(profile: profile, target: target),
                         description: Self.description(profile: profile, target: target),
-                        mappingSources: inputs.sources, exclusions: exclusions,
-                        targetPlatform: target.platform, customDirectory: request.customDirectory))
-                    let values = request.curation.organizationDefinedValues(for: profile)
+                        mappingSources: inputs.sources, exclusions: exclusions, customDirectory: request.customDirectory))
+                    let values = curation.organizationDefinedValues(for: profile)
                         .filter { generation.baseline.rules.contains($0.key) }
-                    baselines.append(CNSSIBaselinePlan(target: target, profile: profile, generation: generation,
+                    baselines.append(CNSSIBaselinePlan(target: target, profile: profile, curation: curation, generation: generation,
                         conflicts: await Self.conflicts(in: generation.baseline), organizationDefinedValues: values))
                 }
             }
@@ -48,7 +45,7 @@ public struct CNSSIWorkflow {
             throw error
         }
         return CNSSIPlan(repositoryURL: request.repositoryURL, dataDirectory: request.dataDirectory,
-                         mappingDigest: table.digest, curation: request.curation, baselines: baselines, scratchDirectory: scratch)
+                         mappingDigest: table.digest, baselines: baselines, scratchDirectory: scratch)
     }
 
     // MARK: Naming
@@ -63,8 +60,10 @@ public struct CNSSIWorkflow {
     }
 
     public static func description(profile: ImpactProfile, target: RuleTarget) -> String {
-        """
-        This guide describes the actions to take when securing a \(target.platform.rawValue) \(target.version) system against the \(profile.tag) security benchmark.
+        // "a macOS" and "a iOS" match the files mSCP publishes.
+        let article = !target.platform.isApple && "AEIOU".contains(target.platform.rawValue.uppercased().prefix(1)) ? "an" : "a"
+        return """
+        This guide describes the actions to take when securing \(article) \(target.platform.rawValue) \(target.version) system against the \(profile.tag) security benchmark.
 
         Information System Security Officers and benchmark creators can use this catalog of settings in order to assist them in security benchmark creation. This list is a catalog, not a checklist or benchmark, and satisfaction of every item is not likely to be possible or sensible in many operational scenarios.
         """
@@ -92,15 +91,18 @@ public nonisolated struct CNSSIPlanRequest: Sendable {
     public var targets: [RuleTarget]
     public var profiles: [ImpactProfile]
     public var curation: CNSSICuration
+    /// Decisions for particular targets, used instead of `curation`.
+    public var targetCurations: [RuleTarget: CNSSICuration]
     public var customDirectory: URL?
 
     public init(repositoryURL: URL, dataDirectory: URL, targets: [RuleTarget], profiles: [ImpactProfile],
-                curation: CNSSICuration = .empty, customDirectory: URL? = nil) {
+                curation: CNSSICuration = .empty, targetCurations: [RuleTarget: CNSSICuration] = [:], customDirectory: URL? = nil) {
         self.repositoryURL = repositoryURL
         self.dataDirectory = dataDirectory
         self.targets = targets
         self.profiles = profiles
         self.curation = curation
+        self.targetCurations = targetCurations
         self.customDirectory = customDirectory
     }
 }

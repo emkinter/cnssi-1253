@@ -35,8 +35,10 @@ public nonisolated struct MSCPSourceEditor {
             let indent = existing.first?.indent ?? block.indent + 2
             var replacement = [String]()
             if preservingOrder {
+                // Take out only the removed items' lines, so comments stay.
                 let retained = Set(final)
-                replacement = existing.filter { retained.contains($0.value) }.map { lines[$0.line] }
+                let removed = Set(existing.filter { !retained.contains($0.value) }.map(\.line))
+                replacement = (block.keyLine + 1 ..< block.end).filter { !removed.contains($0) }.map { lines[$0] }
                 let present = Set(existing.map(\.value))
                 replacement += final.filter { !present.contains($0) }.map { String(repeating: " ", count: indent) + "- " + Self.scalar($0) }
             } else {
@@ -116,7 +118,7 @@ public nonisolated struct MSCPSourceEditor {
         for index in block.keyLine + 1 ..< block.end {
             let line = lines[index]
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            guard !trimmed.isEmpty else { continue }
+            guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else { continue }
             guard trimmed.hasPrefix("- ") else {
                 throw MSCPSourceEditError.unsupported("Expected a list of scalars at line \(index + 1)")
             }
@@ -178,11 +180,14 @@ public nonisolated struct MSCPSourceEditor {
         return end
     }
 
+    /// A list item's text without its quotes or a comment after it.
     static func unquoted(_ value: String) -> String {
-        for quote in ["'", "\""] where value.count >= 2 && value.hasPrefix(quote) && value.hasSuffix(quote) {
-            return String(value.dropFirst().dropLast())
+        for quote: Character in ["'", "\""] where value.first == quote {
+            guard let end = value.dropFirst().lastIndex(of: quote) else { break }
+            let rest = value[value.index(after: end)...].trimmingCharacters(in: .whitespaces)
+            if rest.isEmpty || rest.hasPrefix("#") { return String(value[value.index(after: value.startIndex) ..< end]) }
         }
-        return value
+        return value.range(of: " #").map { value[..<$0.lowerBound].trimmingCharacters(in: .whitespaces) } ?? value
     }
 
     static func needsQuotes(_ value: String) -> Bool {

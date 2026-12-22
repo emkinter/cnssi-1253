@@ -6,15 +6,16 @@ struct MigrateCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "migrate",
         abstract: "Convert a legacy baseline (such as builds/sonoma_cnssi-1253/cnssi-1253_high/baseline/cnssi-1253_high.yaml) to the current format.",
-        discussion: "Rules are reassigned to the current mSCP sections. Rules the checkout no longer has are reported, not dropped silently.")
+        discussion: "Rules are reassigned to the repository's current sections. Rules the checkout no longer has are reported, not dropped silently.")
 
     @Argument(help: "Legacy baseline YAML file.")
     var source: String
 
-    @Option(name: .customLong("macos-security"), help: "mSCP checkout (default: ../macos_security).")
+    @Option(name: [.customLong("repository"), .customLong("macos-security")],
+            help: "Checkout with rules in the mSCP 2.0 format (default: ../macos_security).")
     var repository: String = "../macos_security"
 
-    @Option(name: .customLong("platform"), help: "macOS, iOS or visionOS.")
+    @Option(name: .customLong("platform"), help: "A platform the repository has rules for, such as macOS or ubuntu.")
     var platform: String = "macOS"
 
     @Option(name: .customLong("version"), help: "Target release, such as 27.0.")

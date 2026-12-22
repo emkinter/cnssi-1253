@@ -6,10 +6,11 @@ import CNSSIWorkflow
 struct ContributeCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "contribute",
-        abstract: "Prepare upstream usnistgov/macos_security changes in your mSCP checkout.",
+        abstract: "Prepare upstream changes, such as for usnistgov/macos_security, in your checkout of the repository.",
         discussion: """
-        Plans cover macOS, iOS and visionOS and all three levels unless you narrow them, because rule
-        files are shared by every platform. Only CNSSI fields change and mSCP formatting is kept.
+        Plans cover every platform with rules for --version and all three levels unless you narrow them, because
+        rule files are shared by every platform. For platforms with different releases, name each one, such as
+        --platform ubuntu:24.04 --platform redhat:9. Only CNSSI fields change and the formatting is kept.
         Nothing is committed, pushed or opened as a pull request.
         """,
         subcommands: [ReferencesCommand.self, BaselineCommand.self])
@@ -36,7 +37,7 @@ struct ContributeCommand: AsyncParsableCommand {
                 guard let code = CNSSICode(rawValue: text) else { throw ValidationError("Unknown code \(text)") }
                 return code
             })
-            try await ContributeCommand.perform(planning.resolve(defaultPlatforms: [.macOS, .iOS, .visionOS]),
+            try await ContributeCommand.perform(await planning.resolve(defaultPlatforms: .all),
                 kind: .references(only), report: report.map(PlanningOptions.url), apply: apply)
         }
     }
@@ -55,7 +56,7 @@ struct ContributeCommand: AsyncParsableCommand {
         var apply = false
 
         func run() async throws {
-            try await ContributeCommand.perform(planning.resolve(defaultPlatforms: [.macOS, .iOS, .visionOS]),
+            try await ContributeCommand.perform(await planning.resolve(defaultPlatforms: .all),
                 kind: .baseline, report: report.map(PlanningOptions.url), apply: apply)
         }
     }

@@ -1,6 +1,6 @@
 # macOS Security Compliance Project (mSCP) CNSSI-1253 Baselines
 
-This project creates CNSSI-1253 baselines for the [macOS Security Compliance Project (mSCP)](https://github.com/usnistgov/macos_security) and prepares them for contribution upstream. The `cnssi` tool is built on the [ComplianceKit](https://github.com/emkinter/ComplianceKit) package and needs no Python.
+This project creates CNSSI-1253 baselines for the [macOS Security Compliance Project (mSCP)](https://github.com/usnistgov/macos_security) and prepares them for contribution upstream. It also works with [other repositories](#using-another-repository) whose rules use mSCP 2.0's format, such as the Linux Security Compliance Project's rewrite. The `cnssi` tool is built on the [ComplianceKit](https://github.com/emkinter/ComplianceKit) package and needs no Python.
 
 **[CNSSI-1253 cross-reference](docs/cnssi-1253/README.md):** the NIST 800-53r5 controls each CNSSI-1253 code (CH … AL) selects, with every control linked to [Control Freak](https://controlfreak.risk-redux.io).
 
@@ -22,6 +22,7 @@ Sections, from most to least common:
   * [Contributing baseline tag fixes](#contributing-baseline-tag-fixes)
   * [Contributing CNSSI-1253 references](#contributing-cnssi-1253-references)
 * [Using a baseline locally](#using-a-baseline-locally)
+* [Using another repository](#using-another-repository): Linux and other platforms
 * [The CNSSI-1253 control table](#the-cnssi-1253-control-table)
 * [Building and testing](#building-and-testing)
 * [Project layout](#project-layout)
@@ -156,7 +157,7 @@ A matching rule supports a control; it does not by itself establish CNSSI compli
 
 ### 2. Curate
 
-Record a decision for every reported conflict in `curation/cnssi-1253_<version>.json`. The file is picked up automatically:
+Record a decision for every reported conflict in `curation/cnssi-1253_<version>.json`, or `curation/cnssi-1253_<platform>_<version>.json` for one platform. The file is picked up automatically, and a platform's own file is used instead of the shared one:
 
 ```json
 {
@@ -219,9 +220,9 @@ Both start with the [checklist](#before-you-start) and [one-time setup](#one-tim
 
 `cnssi contribute`:
 
-* plans macOS, iOS and visionOS at all three levels by default, because rule files are shared by every platform (`--platform` and `--level` narrow it);
+* plans every platform with rules for the release (macOS, iOS and visionOS for 27.0) at all three levels by default, because rule files are shared by every platform (`--platform` and `--level` narrow it);
 * changes only the CNSSI fields and keeps mSCP's formatting;
-* checks every edited file against the checkout's own schemas;
+* checks every edited file against the checkout's own schemas, when it has them;
 * refuses to write files that changed after planning;
 * never commits, pushes or opens a pull request. You do that with `git` and the [GitHub CLI](https://cli.github.com) (`gh`), as shown below.
 
@@ -546,6 +547,29 @@ Rules the checkout no longer has are reported, not dropped silently.
 
 ------------------------------------------------------------------------------------------
 
+## Using another repository
+
+Every command works with any checkout whose rules use the mSCP 2.0 format, whatever platforms they cover. Name the checkout with `--repository` (`--macos-security` still works) and each platform with its release:
+
+```sh
+swift run cnssi plan --repository ../linux_security --platform ubuntu:24.04 --platform redhat:9
+swift run cnssi guidance --repository ../linux_security --platform ubuntu:24.04 --level high --artifacts html,scripts --output /tmp/ubuntu-high
+swift run cnssi contribute references --repository ../linux_security --platform ubuntu:24.04 --platform redhat:9
+```
+
+* `--version` sets the release of every `--platform` without its own. With only `--version`, `plan`, `install` and `guidance` use macOS if the repository has it, or else every platform with that release.
+* For `contribute`, name every platform and release the repository publishes. Rule files are shared, so a rule keeps only the tags and codes that the planned platforms select.
+* Baselines, schemas and metadata are optional. The plan says when there's no schema to check against.
+* Draft rules in `drafts/3final` and `drafts/2working` are included. Drafts that can't be read or repeat another rule's ID are skipped and listed in the plan.
+
+**Linux Security Compliance Project:** use its `rewrite-drafts/stigs` branch. The rules on `main` have an older format (`os_specifics`), which is rejected with an explanation:
+
+```sh
+git clone -b rewrite-drafts/stigs https://github.com/usnistgov/linux_security.git
+```
+
+------------------------------------------------------------------------------------------
+
 ## The CNSSI-1253 control table
 
 The [December 22, 2022 CNSSI-1253](/data/cnssi-1253_2022.12.22_pdf/cnssi-1253_2022.12.22.pdf) ([original](https://www.cnss.gov/CNSS/openDoc.cfm?a=SZHyltj%2BEoyvvdQxXXWdzg%3D%3D&b=9C06944A56B509BC53F8266316807AFC1A109C22611F471958A471C18604E0FE0C556DAEB64DE53C957F786C80E60F5E)) is recorded in one canonical file, [`cnssi-1253_controls.csv`](/data/cnssi-1253_2022.12.22_csv/cnssi-1253_controls.csv). It has one row per NIST 800-53r5 control and one column per code, marked `x`, matching the layout of the PDF's tables:
@@ -592,7 +616,7 @@ The addresses point at `main`, so they work once the pages are merged there. Pas
 
 Requires Swift 6.2 or later and macOS 14 or later.
 
-* **SwiftPM:** `swift run cnssi --help` lists every command. Run the tests with `swift test`. The integration tests run against the sibling `macos_security` checkout when it is present and never change it.
+* **SwiftPM:** `swift run cnssi --help` lists every command. Run the tests with `swift test`. The integration tests run against the sibling `macos_security` checkout when it is present and never change it. The rest need no checkout, and include a small Linux-style repository.
 * **Xcode:** the [Xcode project](macos_security_cnssi.xcodeproj) has shared schemes for `cnssi`, `cnssi-baseline-generator` and `cnssi-merge`. They use the repository root as their working directory and build with ad-hoc signing, so no development team is needed.
 
 The library code uses main-actor isolation by default; pure data types are `nonisolated`. The libraries are:
@@ -605,7 +629,7 @@ The library code uses main-actor isolation by default; pure data types are `noni
 `cnssi-baseline-generator` and `cnssi-merge` still accept their old arguments and print a deprecation warning:
 
 * `generate --apply` now runs `cnssi plan --write`.
-* `cnssi-merge` still edits upstream rule files directly. Like the original Python script, it reports overlays for rules the mSCP checkout doesn't have and skips them instead of stopping. Prefer `cnssi install` or `cnssi contribute`.
+* `cnssi-merge` still edits upstream rule files directly. Like the original Python script, it reports overlays for rules the checkout doesn't have and skips them instead of stopping. Prefer `cnssi install` or `cnssi contribute`.
 
 The original Python and Swift scripts remain in `scripts/` for historical reproduction.
 

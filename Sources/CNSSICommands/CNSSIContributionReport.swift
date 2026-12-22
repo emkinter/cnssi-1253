@@ -21,7 +21,7 @@ import CNSSIWorkflow
         var lines = ["## \(title)", ""]
         let targets = Set(plan.baselines.map { "\($0.target.platform.rawValue) \($0.target.version)" }).sorted()
         let revision = plan.baselines.first?.generation.manifest.repositoryRevision.map { String($0.prefix(12)) } ?? "unknown"
-        lines.append("Generated from the CNSSI-1253 control table (`\(String(plan.mappingDigest.prefix(12)))`) for \(targets.joined(separator: ", ")) at mSCP revision `\(revision)`.")
+        lines.append("Generated from the CNSSI-1253 control table (`\(String(plan.mappingDigest.prefix(12)))`) for \(targets.joined(separator: ", ")) at \(CKRepository(rootPath: plan.repositoryURL).projectName) revision `\(revision)`.")
         let exclusions = plan.baselines.flatMap { baseline in
             baseline.generation.manifest.exclusions.map { "\(baseline.profile.tag): `\($0.key)` — \($0.value)" }
         }
