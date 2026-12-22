@@ -29,6 +29,12 @@ gh repo fork usnistgov/macos_security --clone    # your fork as origin, usnistgo
 
 If you already have an mSCP checkout, skip the `gh repo fork` line and follow [One-time setup: fork and remotes](README.md#one-time-setup-fork-and-remotes) instead.
 
+To make Linux baselines too, also clone the Linux Security Compliance Project's rewrite branch. Its `main` branch has an older rule format that `cnssi` can't use:
+
+```sh
+git clone -b rewrite-drafts/stigs https://github.com/usnistgov/linux_security.git
+```
+
 ## 3. Check the mSCP remotes
 
 ```sh
@@ -56,6 +62,6 @@ swift build
 swift test
 ```
 
-The integration tests run against `~/Projects/macos_security` and never change it.
+The integration tests run against `~/Projects/macos_security` and never change it. The other tests need no checkout.
 
-Next: [create the baselines for a release](README.md#b-create-the-baselines-for-a-release-details).
+Next: [create the baselines for a release](README.md#b-create-the-baselines-for-a-release-details), or for Linux, see [Using another repository](README.md#using-another-repository).

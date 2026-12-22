@@ -1,4 +1,4 @@
-# macOS Security Compliance Project (mSCP) CNSSI-1253 Baselines
+# CNSSI-1253 Baselines for mSCP and Other Security Compliance Repositories
 
 This project creates CNSSI-1253 baselines for the [macOS Security Compliance Project (mSCP)](https://github.com/usnistgov/macos_security) and prepares them for contribution upstream. It also works with [other repositories](#using-another-repository) whose rules use mSCP 2.0's format, such as the Linux Security Compliance Project's rewrite. The `cnssi` tool is built on the [ComplianceKit](https://github.com/emkinter/ComplianceKit) package and needs no Python.
 
@@ -13,6 +13,8 @@ Projects/
   macos_security_cnssi/
 ```
 
+For Linux baselines, add a [linux_security](#linux-security-compliance-project) checkout beside them.
+
 Sections, from most to least common:
 
 * [One-time setup](SETUP.md): a separate page, for a new Mac
@@ -23,6 +25,7 @@ Sections, from most to least common:
   * [Contributing CNSSI-1253 references](#contributing-cnssi-1253-references)
 * [Using a baseline locally](#using-a-baseline-locally)
 * [Using another repository](#using-another-repository): Linux and other platforms
+  * [Linux Security Compliance Project](#linux-security-compliance-project)
 * [The CNSSI-1253 control table](#the-cnssi-1253-control-table)
 * [Building and testing](#building-and-testing)
 * [Project layout](#project-layout)
@@ -151,7 +154,8 @@ Each release is planned for low, moderate and high unless you narrow it with `--
 
 * the number of rules and sections;
 * the mapped controls with no rule, split into *policy and procedures* controls (`XX-1`, met by documentation) and technical controls *without a rule*;
-* any **curation required**: selected rules that are variants of one setting, such as `auth_smartcard_certificate_trust_enforce_high` and `…_moderate`.
+* any **curation required**: selected rules that are variants of one setting, such as `auth_smartcard_certificate_trust_enforce_high` and `…_moderate`;
+* anything to know **about this repository**, such as draft rules that were skipped or a missing schema. mSCP has none of these.
 
 A matching rule supports a control; it does not by itself establish CNSSI compliance. Assess unmatched controls separately.
 
@@ -182,12 +186,12 @@ Record a decision for every reported conflict in `curation/cnssi-1253_<version>.
 swift run cnssi plan --version 27.0 --platform macOS --platform iOS --platform visionOS --write
 ```
 
-Bundles go to `builds/<platform>_<version>_cnssi-1253/cnssi-1253_<level>/`, for example `builds/macos_27.0_cnssi-1253/cnssi-1253_high/`. Existing bundles are never overwritten. Each bundle contains:
+Bundles go to `builds/<platform>_<version>_cnssi-1253/cnssi-1253_<level>/`, for example `builds/macos_27.0_cnssi-1253/cnssi-1253_high/` or `builds/ubuntu_24.04_cnssi-1253/cnssi-1253_high/`. Existing bundles are never overwritten. Each bundle contains:
 
-* `baselines/<id>.yaml`: the schema-validated baseline;
+* `baselines/<id>.yaml`: the baseline, checked against the repository's schema when it has one;
 * `rules/<section>/<rule>.yaml`: partial rule overlays (CNSSI tag and codes);
 * `coverage.json`: control-to-rule coverage, including the classification of each unmatched control;
-* `manifest.json`: package version, mSCP revision, rule, schema and mapping hashes, exclusions. The mSCP path is relative, so bundles match on every machine;
+* `manifest.json`: package version, repository revision, rule, schema and mapping hashes, exclusions. The repository path is relative, so bundles match on every machine;
 * `cnssi.json`: the CNSSI summary (profile, codes per rule, unmatched controls, mapping and curation hashes).
 
 ### 4. Compare with the previous release
@@ -221,7 +225,7 @@ Both start with the [checklist](#before-you-start) and [one-time setup](#one-tim
 `cnssi contribute`:
 
 * plans every platform with rules for the release (macOS, iOS and visionOS for 27.0) at all three levels by default, because rule files are shared by every platform (`--platform` and `--level` narrow it);
-* changes only the CNSSI fields and keeps mSCP's formatting;
+* changes only the CNSSI fields and keeps the files' formatting and comments;
 * checks every edited file against the checkout's own schemas, when it has them;
 * refuses to write files that changed after planning;
 * never commits, pushes or opens a pull request. You do that with `git` and the [GitHub CLI](https://cli.github.com) (`gh`), as shown below.
@@ -394,7 +398,7 @@ The path:
 1. [Open an issue](#step-1-open-an-issue-recommended-1) proposing the key (recommended).
 2. [Create a branch](#step-2-create-the-branch-1) in your mSCP checkout.
 3. [Write the setup commit](#step-3-write-and-commit-the-setup-commit) in mSCP's Python.
-4. [Preview the references](#step-4-preview-and-write-the-pull-request-description-1) and write the pull request description.
+4. [Preview the references](#step-4-preview-and-write-the-pull-request-description) and write the pull request description.
 5. [Add the references](#step-5-add-the-references-as-one-commit-per-code), one commit per code.
 6. [Check the rendering](#step-6-check-the-rendering).
 7. [Push and open the pull request](#step-7-push-and-open-the-pull-request).
@@ -417,7 +421,7 @@ Open an issue proposing the `cnss.cnssi-1253` key, and wait for the maintainers 
 
 [contributions/cnssi-1253-references-issue.md](contributions/cnssi-1253-references-issue.md) is a ready draft: it proposes the key, explains how the codes are derived, gives the scope and outlines the pull request. Before posting it:
 
-* rerun the [step 4](#step-4-preview-and-write-the-pull-request-description-1) preview against usnistgov's latest `main` and update the counts and the revision in **Scope** if they changed;
+* rerun the [step 4](#step-4-preview-and-write-the-pull-request-description) preview against usnistgov's latest `main` and update the counts and the revision in **Scope** if they changed;
 * replace `#<baseline issue number>` with the number of the baseline updates issue, or remove that sentence if you haven't opened it.
 
 ```sh
@@ -483,7 +487,7 @@ cd ~/Projects/macos_security_cnssi
 scripts/contribute-references.sh ../macos_security 27.0
 ```
 
-Expected: `Committed CH`, `Committed CM` and so on for each of the nine codes (or `No changes for <code>`). Both arguments are optional and default to `../macos_security` and `27.0`. Set `CNSSI` to a built `cnssi` binary to skip `swift run`. The script refuses to run if the mSCP checkout has uncommitted changes, and it never pushes. Without the script, `--code CH --apply` updates one code at a time, and `--apply` alone updates all nine; then commit yourself.
+Expected: `Committed CH`, `Committed CM` and so on for each of the nine codes (or `No changes for <code>`). Both arguments are optional and default to `../macos_security` and `27.0`. In place of the version you can give `cnssi` options, such as `--platform ubuntu:24.04 --platform redhat:9` for [another repository](#using-another-repository). Set `CNSSI` to a built `cnssi` binary to skip `swift run`. The script refuses to run if the checkout has uncommitted changes, and it never pushes. Without the script, `--code CH --apply` updates one code at a time, and `--apply` alone updates all nine; then commit yourself.
 
 Check the branch's commits: the setup commit followed by up to nine `Added CNSSI-1253 <code> references` commits.
 
@@ -521,7 +525,7 @@ gh pr create --repo usnistgov/macos_security --base main --head <you>:cnssi-1253
 
 ## Using a baseline locally
 
-Install into mSCP's `custom/` folder instead of editing upstream rules. All planned levels are combined, so each custom rule file carries every CNSSI tag at once:
+Install into the repository's `custom/` folder instead of editing upstream rules. All planned levels are combined, so each custom rule file carries every CNSSI tag at once:
 
 ```sh
 swift run cnssi install --version 27.0 --platform macOS            # preview
@@ -534,9 +538,9 @@ Render guidance, profiles or scripts straight from a plan, without merging anyth
 swift run cnssi guidance --version 27.0 --platform macOS --level high --artifacts html,pdf,profiles --output /tmp/cnssi-high
 ```
 
-Available artifacts: `markdown`, `markdownTree`, `html`, `pdf`, `profiles`, `ddm`, `scripts`, `manifest`, `xlsx`.
+Available artifacts: `markdown`, `markdownTree`, `html`, `pdf`, `profiles`, `ddm`, `scripts`, `manifest`, `xlsx`. `profiles` and `ddm` apply only to Apple platforms. The guidance names the project that publishes the rules unless you add `--organization`.
 
-Convert a legacy bundle's baseline to the current format, for releases the mSCP checkout still supports:
+Convert a legacy bundle's baseline to the current format, for releases the checkout still supports:
 
 ```sh
 swift run cnssi migrate builds/tahoe_cnssi-1253/cnssi-1253_high/baseline/cnssi-1253_high.yaml --version 26.0 --id cnssi-1253_high_macos_26.0                         # preview
@@ -557,16 +561,37 @@ swift run cnssi guidance --repository ../linux_security --platform ubuntu:24.04 
 swift run cnssi contribute references --repository ../linux_security --platform ubuntu:24.04 --platform redhat:9
 ```
 
+* `--platform` takes the names the repository's rules use, such as `macOS`, `ubuntu` or `redhat` (`rhel` also works).
 * `--version` sets the release of every `--platform` without its own. With only `--version`, `plan`, `install` and `guidance` use macOS if the repository has it, or else every platform with that release.
 * For `contribute`, name every platform and release the repository publishes. Rule files are shared, so a rule keeps only the tags and codes that the planned platforms select.
 * Baselines, schemas and metadata are optional. The plan says when there's no schema to check against.
-* Draft rules in `drafts/3final` and `drafts/2working` are included. Drafts that can't be read or repeat another rule's ID are skipped and listed in the plan.
+* Draft rules in `drafts/3final` and `drafts/2working` are included. Drafts that can't be read, use a value they don't define or repeat another rule's ID are skipped and listed in the plan.
 
-**Linux Security Compliance Project:** use its `rewrite-drafts/stigs` branch. The rules on `main` have an older format (`os_specifics`), which is rejected with an explanation:
+* Curation decisions for one platform go in `curation/cnssi-1253_<platform>_<version>.json`, such as `curation/cnssi-1253_ubuntu_24.04.json`.
+* `scripts/contribute-references.sh <checkout> --platform …` makes one commit per code, as it does for mSCP.
+
+### Linux Security Compliance Project
+
+Use its `rewrite-drafts/stigs` branch. The rules on `main` have an older format (`os_specifics`), which is rejected with an explanation:
 
 ```sh
+cd ~/Projects
 git clone -b rewrite-drafts/stigs https://github.com/usnistgov/linux_security.git
 ```
+
+If you already have a checkout, run `git fetch origin` and `git switch rewrite-drafts/stigs` in it.
+
+As of December 22, 2026, every rule on that branch is a draft, and it has no baselines or schemas:
+
+| Rules selected | High | Moderate | Low |
+|---|---|---|---|
+| Ubuntu 24.04 | 183 | 175 | 166 |
+| Red Hat 9 | 49 | 49 | 49 |
+
+* None of these baselines needs curation.
+* Red Hat 9 has rules for auditing only so far, so most of its controls are listed *without a rule*.
+* Four drafts are skipped until they're corrected in the branch: `audit_setxattr_extended_attributes_syscalls`, `auth_configure_sssd_for_mfa`, `auth_pkcs11_mapping` and `pwpolicy_enforce_min_lifetime`.
+* Generated Linux scripts have been checked for syntax and dry-run on a Mac, but not run on a Linux system. Test them on a disposable system first.
 
 ------------------------------------------------------------------------------------------
 
@@ -637,9 +662,9 @@ The original Python and Swift scripts remain in `scripts/` for historical reprod
 
 ## Project layout
 
-* [builds](/builds/): baseline bundles per OS release. Folders from before 27.0 use the legacy layout (`baseline/`, no manifest) and older names, such as `tahoe_cnssi-1253`.
+* [builds](/builds/): baseline bundles per platform and release. Folders from before 27.0 use the legacy layout (`baseline/`, no manifest) and older names, such as `tahoe_cnssi-1253`.
 * [contributions](/contributions/): issue drafts for upstream discussion, one for the [baseline tag fixes](contributions/cnssi-1253-baseline-updates-issue.md) and one for the [CNSSI-1253 references](contributions/cnssi-1253-references-issue.md).
-* [curation](/curation/): reviewed curation decisions per release.
+* [curation](/curation/): reviewed curation decisions per release, or per platform and release.
 * [data](/data/): the CNSSI-1253 PDFs, spreadsheets and control tables.
 * [docs/cnssi-1253](docs/cnssi-1253/README.md): the generated CNSSI-1253 cross-reference, linking codes to 800-53r5 controls on Control Freak.
 * [scripts](/scripts/): the pull request helper and historical scripts.
