@@ -10,7 +10,7 @@ Clone [macos_security](https://github.com/usnistgov/macos_security), this reposi
 Projects/
   ComplianceKit/
   macos_security/
-  macos_security_cnssi/
+  cnssi-1253/
 ```
 
 For Linux baselines, add a [linux_security](#linux-security-compliance-project) checkout beside them.
@@ -51,7 +51,7 @@ git switch main
 git pull upstream main
 
 # 1. Plan: preview only
-cd ~/Projects/macos_security_cnssi
+cd ~/Projects/cnssi-1253
 swift run cnssi plan --version 27.0 --platform macOS --platform iOS --platform visionOS
 
 # 2. Curate: if the plan reports "curation required", record a decision for each conflict
@@ -69,7 +69,7 @@ swift run cnssi history diff <older-id> <newer-id>
 
 ```sh
 # 1. Open the issue (recommended); note its number
-cd ~/Projects/macos_security_cnssi
+cd ~/Projects/cnssi-1253
 gh issue create --repo usnistgov/macos_security --title "cnssi-1253 baseline updates" \
     --body-file contributions/cnssi-1253-baseline-updates-issue.md
 
@@ -80,7 +80,7 @@ git fetch upstream
 git switch -c cnssi-1253-baseline-fixes upstream/main
 
 # 3. Preview, and write the pull request description
-cd ~/Projects/macos_security_cnssi
+cd ~/Projects/cnssi-1253
 swift run cnssi contribute baseline --version 27.0 --report /tmp/baselines.md
 
 # 4. Apply the tag fixes to the mSCP checkout
@@ -103,7 +103,7 @@ gh pr create --repo usnistgov/macos_security --base main --head <you>:cnssi-1253
 
 ```sh
 # 1. Open the issue (recommended), and wait for agreement on the key name; note its number
-cd ~/Projects/macos_security_cnssi
+cd ~/Projects/cnssi-1253
 gh issue create --repo usnistgov/macos_security --title "Add CNSSI-1253 references to rules" \
     --body-file contributions/cnssi-1253-references-issue.md
 
@@ -120,7 +120,7 @@ git add src/mscp/classes src/mscp/data/schema src/mscp/data/templates src/mscp/g
 git commit -m "feat(references): add the CNSS CNSSI-1253 reference key"
 
 # 4. Preview, and write the pull request description
-cd ~/Projects/macos_security_cnssi
+cd ~/Projects/cnssi-1253
 swift run cnssi contribute references --version 27.0 --report /tmp/references.md
 
 # 5. Add the references, one commit per code
@@ -238,10 +238,10 @@ Both start with the [checklist](#before-you-start) and [one-time setup](#one-tim
 ~/Projects/
   ComplianceKit/
   macos_security/          ← git, gh and mSCP commands run here
-  macos_security_cnssi/    ← swift run cnssi and scripts/ run here
+  cnssi-1253/              ← swift run cnssi and scripts/ run here
 ```
 
-If yours are elsewhere, replace `~/Projects`. Every code block starts with the `cd` it needs. Run `cnssi` from the `macos_security_cnssi` folder itself, not a subfolder such as `scripts/`: it finds `data/`, `curation/` and `../macos_security` relative to the folder you run it from.
+If yours are elsewhere, replace `~/Projects`. Every code block starts with the `cd` it needs. Run `cnssi` from the `cnssi-1253` folder itself, not a subfolder such as `scripts/`: it finds `data/`, `curation/` and `../macos_security` relative to the folder you run it from.
 
 **Checklist.** Each item must be true before you create a pull request branch:
 
@@ -308,7 +308,7 @@ The path:
 mSCP asks for contributions to be discussed in an issue first. [contributions/cnssi-1253-baseline-updates-issue.md](contributions/cnssi-1253-baseline-updates-issue.md) documents every change and its source. Check that its counts still match the preview in step 3, then:
 
 ```sh
-cd ~/Projects/macos_security_cnssi
+cd ~/Projects/cnssi-1253
 gh issue create --repo usnistgov/macos_security --title "cnssi-1253 baseline updates" \
     --body-file contributions/cnssi-1253-baseline-updates-issue.md
 ```
@@ -332,7 +332,7 @@ Expected: `Switched to a new branch 'cnssi-1253-baseline-fixes'`. `cnssi` reads 
 Run the preview from this repository. It changes nothing in mSCP:
 
 ```sh
-cd ~/Projects/macos_security_cnssi
+cd ~/Projects/cnssi-1253
 swift run cnssi contribute baseline --version 27.0 --report /tmp/baselines.md
 ```
 
@@ -343,7 +343,7 @@ Expected: the output starts and ends with `PREVIEW: nothing in …/macos_securit
 Run the same command with `--apply`. This edits the files in your mSCP checkout, on the branch from step 2:
 
 ```sh
-cd ~/Projects/macos_security_cnssi
+cd ~/Projects/cnssi-1253
 swift run cnssi contribute baseline --version 27.0 --apply
 ```
 
@@ -425,7 +425,7 @@ Open an issue proposing the `cnss.cnssi-1253` key, and wait for the maintainers 
 * replace `#<baseline issue number>` with the number of the baseline updates issue, or remove that sentence if you haven't opened it.
 
 ```sh
-cd ~/Projects/macos_security_cnssi
+cd ~/Projects/cnssi-1253
 gh issue create --repo usnistgov/macos_security --title "Add CNSSI-1253 references to rules" \
     --body-file contributions/cnssi-1253-references-issue.md
 ```
@@ -472,7 +472,7 @@ git commit -m "feat(references): add the CNSS CNSSI-1253 reference key"
 Run the preview from this repository. It changes nothing in mSCP:
 
 ```sh
-cd ~/Projects/macos_security_cnssi
+cd ~/Projects/cnssi-1253
 swift run cnssi contribute references --version 27.0 --report /tmp/references.md
 ```
 
@@ -483,7 +483,7 @@ Expected: the output starts and ends with `PREVIEW: nothing in …/macos_securit
 One commit per code keeps the diff reviewable:
 
 ```sh
-cd ~/Projects/macos_security_cnssi
+cd ~/Projects/cnssi-1253
 scripts/contribute-references.sh ../macos_security 27.0
 ```
 
@@ -629,9 +629,9 @@ Because each code has a stable address, ComplianceKit can link a rule's `referen
 
 | ComplianceKit key | Address |
 | --- | --- |
-| `ReferenceLinks.reference.cnssi-1253` | `https://github.com/emkinter/macos_security_cnssi/blob/main/docs/cnssi-1253/{id}.md` |
+| `ReferenceLinks.reference.cnssi-1253` | `https://github.com/emkinter/cnssi-1253/blob/main/docs/cnssi-1253/{id}.md` |
 | `ReferenceLinks.reference.800-53r5` | `https://controlfreak.risk-redux.io/controls/{paddedID}` (already shipped) |
-| `ReferenceLinks.tag.cnssi-1253` | `https://github.com/emkinter/macos_security_cnssi/blob/main/docs/cnssi-1253/README.md` |
+| `ReferenceLinks.tag.cnssi-1253` | `https://github.com/emkinter/cnssi-1253/blob/main/docs/cnssi-1253/README.md` |
 
 The addresses point at `main`, so they work once the pages are merged there. Pass `--base-url` to publish them elsewhere and `--output` to write them to another folder.
 

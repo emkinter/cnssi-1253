@@ -23,7 +23,7 @@ ComplianceKit is a local package dependency, so the three folders must sit in th
 ```sh
 mkdir -p ~/Projects && cd ~/Projects
 git clone -b next https://github.com/emkinter/ComplianceKit.git
-git clone -b next https://github.com/emkinter/macos_security_cnssi.git
+git clone -b next https://github.com/emkinter/cnssi-1253.git
 gh repo fork usnistgov/macos_security --clone    # your fork as origin, usnistgov as upstream
 ```
 
@@ -57,7 +57,7 @@ deactivate
 ## 5. Build and test cnssi
 
 ```sh
-cd ~/Projects/macos_security_cnssi
+cd ~/Projects/cnssi-1253
 swift build
 swift test
 ```
